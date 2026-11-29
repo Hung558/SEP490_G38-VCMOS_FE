@@ -29,7 +29,6 @@ import InvoiceService, {
   collectPrescribedProducts,
   formatVnd,
   isStillAdmittedError,
-  PRESCRIPTION_QUANTITY_MAX,
   readInvoiceError,
   RETAIL_QUANTITY_MAX,
 } from '@/services/InvoiceService';
@@ -41,6 +40,7 @@ import type { Product } from '@/services/ProductService';
 import ServiceService from '@/services/ServiceService';
 import SubtaskRequestService from '@/services/SubtaskRequestService';
 import ProductPicker from './ProductPicker';
+import PrescriptionInvoiceRow from './PrescriptionInvoiceRow';
 
 const isLoadFailure = (result: PromiseSettledResult<unknown>) =>
   result.status === 'rejected' &&
@@ -272,37 +272,16 @@ const CreateInvoicePanel = ({
             bordered
             dataSource={prescribed}
             renderItem={product => (
-              <List.Item
-                extra={
-                  <Space>
-                    <Text type="secondary">Số lượng</Text>
-                    <InputNumber
-                      min={1}
-                      max={PRESCRIPTION_QUANTITY_MAX}
-                      precision={0}
-                      value={rxQuantities[product.productId]}
-                      aria-label={`Số lượng ${product.name}`}
-                      onChange={value =>
-                        setRxQuantities(current => ({
-                          ...current,
-                          [product.productId]: value || 1,
-                        }))
-                      }
-                      style={{ width: 90 }}
-                    />
-                  </Space>
+              <PrescriptionInvoiceRow
+                product={product}
+                quantity={rxQuantities[product.productId]}
+                onQuantityChange={quantity =>
+                  setRxQuantities(current => ({
+                    ...current,
+                    [product.productId]: quantity,
+                  }))
                 }
-              >
-                <Space direction="vertical" size={0}>
-                  <Text>{product.name}</Text>
-                  {product.lines > 1 && (
-                    <Text type="secondary" style={{ fontSize: 12 }}>
-                      Được kê ở {product.lines} bệnh án, mỗi bệnh án là một dòng
-                      với số lượng này
-                    </Text>
-                  )}
-                </Space>
-              </List.Item>
+              />
             )}
           />
         ) : (

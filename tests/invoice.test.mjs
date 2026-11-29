@@ -138,8 +138,18 @@ test('H3: prescriptions are listed once per product with name and unit', () => {
     {},
   ]);
   assert.deepEqual(products, [
-    { productId: 'm1', name: 'Amoxicillin (viên)', lines: 2 },
-    { productId: 'm2', name: 'Men tiêu hóa', lines: 1 },
+    {
+      productId: 'm1',
+      name: 'Amoxicillin (viên)',
+      lines: 2,
+      directions: Array(2).fill('Chưa có hướng dẫn sử dụng trong đơn thuốc.'),
+    },
+    {
+      productId: 'm2',
+      name: 'Men tiêu hóa',
+      lines: 1,
+      directions: ['Chưa có hướng dẫn sử dụng trong đơn thuốc.'],
+    },
   ]);
 });
 
@@ -331,4 +341,60 @@ test('H2: a Wait Owner order asks the receptionist to bill it', () => {
     kind: 'checkout',
     hint: 'Lập hóa đơn và thu tiền khi chủ đến đón',
   });
+});
+
+test('checkout retains all usage details and different prescriptions for the same product', () => {
+  const [product] = collectPrescribedProducts([
+    {
+      prescriptions: [
+        {
+          productId: 'm1',
+          dosage: ' 1 viên ',
+          frequency: '2 lần/ngày sau ăn',
+          durationDays: 5,
+          instructions: 'Trộn thức ăn mềm\nTheo đơn bác sĩ',
+        },
+      ],
+    },
+    {
+      prescriptions: [
+        {
+          productId: { _id: 'm1' },
+          dosage: 'Nửa viên',
+          frequency: '1 lần/ngày',
+          durationDays: 3,
+          instructions: 'Dùng buổi tối',
+        },
+      ],
+    },
+  ]);
+  assert.equal(product.lines, 2);
+  assert.deepEqual(product.directions, [
+    'Liều dùng: 1 viên · Tần suất: 2 lần/ngày sau ăn · Thời gian: 5 ngày · Trộn thức ăn mềm\nTheo đơn bác sĩ',
+    'Liều dùng: Nửa viên · Tần suất: 1 lần/ngày · Thời gian: 3 ngày · Dùng buổi tối',
+  ]);
+});
+
+test('checkout handles instructions-only and missing usage fields without undefined or invalid days', () => {
+  const products = collectPrescribedProducts([
+    {
+      prescriptions: [
+        { productId: 'm1', instructions: '  Lắc đều trước khi dùng  ' },
+        { productId: 'm2', dosage: ' ', durationDays: NaN },
+        { productId: 'm3', durationDays: -1 },
+      ],
+    },
+  ]);
+  assert.deepEqual(
+    products.map(p => p.directions),
+    [
+      ['Lắc đều trước khi dùng'],
+      ['Chưa có hướng dẫn sử dụng trong đơn thuốc.'],
+      ['Chưa có hướng dẫn sử dụng trong đơn thuốc.'],
+    ]
+  );
+  assert.equal(
+    collectPrescribedProducts([{}, { prescriptions: [] }]).length,
+    0
+  );
 });
