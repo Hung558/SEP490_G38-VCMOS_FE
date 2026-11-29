@@ -1,3 +1,4 @@
+import { collectInpatientPages } from './dischargeFilters';
 import api from '../01_axios';
 import type {
   AdmitInpatientPayload,
@@ -53,3 +54,17 @@ export const listMyPetDailyLogs = (
   });
 
 export type * from './types';
+
+/** BE has no discharge-date/search query; collect all matching status/mine pages. */
+export const listDischargedRecords = (
+  mine: boolean,
+  signal?: AbortSignal
+): Promise<InpatientRecord[]> =>
+  collectInpatientPages(
+    page =>
+      listInpatientRecords(
+        { status: 'Discharged', mine: mine || undefined, page, limit: 100 },
+        signal
+      ),
+    signal
+  );
