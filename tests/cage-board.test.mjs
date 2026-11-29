@@ -177,3 +177,61 @@ test('board parts: Nội trú, then Bán trú; a cage without a zone is Bán tr�
     ]
   );
 });
+
+test('only receptionist, veterinarian and spa staff can assign cages', async () => {
+  const { canAssignCages } = await import(
+    '../src/pages/Cages/components/cageBoardHelpers.ts'
+  );
+  for (const role of [
+    'Receptionist',
+    'Veterinarian',
+    'Groomer',
+    'veterinarian',
+    'groomer',
+  ])
+    assert.equal(canAssignCages(role), true);
+  for (const role of ['Admin', 'PetOwner', 'Guest', '', undefined])
+    assert.equal(canAssignCages(role), false);
+});
+
+test('staff cage candidates derive only from populated assigned orders at clinic, deduplicated by order', async () => {
+  const { cageOrdersFromMyQueue } = await import(
+    '../src/pages/Cages/components/cageBoardHelpers.ts'
+  );
+  const item = (id, status) => ({
+    orderId: {
+      _id: id,
+      code: `APT-${id}`,
+      petId: 'pet',
+      ownerId: 'owner',
+      derivedStatus: status,
+      date: '2026-11-29',
+      isOnline: true,
+    },
+    createdAt: '2026-11-29',
+    updatedAt: '2026-11-29',
+  });
+  const candidates = cageOrdersFromMyQueue([
+    item('waiting', 'CheckedIn'),
+    item('running', 'InProgress'),
+    item('pickup', 'WaitOwner'),
+    item('waiting', 'CheckedIn'),
+    item('booked', 'Booked'),
+    item('done', 'Done'),
+    item('cancelled', 'Cancelled'),
+    item('late', 'Overdue'),
+    { orderId: 'unpopulated' },
+    { orderId: null },
+  ]);
+  assert.deepEqual(
+    candidates.map(o => o._id),
+    ['waiting', 'running', 'pickup']
+  );
+  assert.equal(candidates[0].createdAt, '2026-11-29');
+  assert.deepEqual(
+    pickOrdersWithoutCage(candidates, [
+      { orderId: 'running', releasedAt: null, cageId: 'cage' },
+    ]).map(o => o._id),
+    ['waiting', 'pickup']
+  );
+});

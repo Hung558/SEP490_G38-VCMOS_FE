@@ -1,3 +1,4 @@
+import { canAssignCages } from './cageBoardHelpers';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import axios from 'axios';
@@ -292,6 +293,7 @@ export const useCageManagement = ({ pageSize }: UseCageManagementOptions) => {
   return {
     isAdmin,
     isReceptionist,
+    canAssign: canAssignCages(role),
     cages,
     total,
     loading,

@@ -24,6 +24,7 @@ interface CageBoardActionModalProps {
   /** The Available cage to fill; null when closed */
   cage: Cage | null;
   submitting: boolean;
+  ownCasesOnly?: boolean;
   loadOrdersWithoutCage: () => Promise<StaffAppointment[]>;
   loadPetWeight: (petId?: string) => Promise<number | undefined>;
   onAssign: (cage: Cage, order: StaffAppointment) => Promise<boolean>;
@@ -34,6 +35,7 @@ interface CageBoardActionModalProps {
 const CageBoardActionModal = ({
   cage,
   submitting,
+  ownCasesOnly = false,
   loadOrdersWithoutCage,
   loadPetWeight,
   onAssign,
@@ -114,6 +116,7 @@ const CageBoardActionModal = ({
       <Space direction="vertical" size={12} style={{ width: '100%' }}>
         {loadError && <Alert type="error" showIcon message={loadError} />}
         <Text type="secondary">
+          {ownCasesOnly && 'Chỉ hiển thị các ca được phân công cho bạn. '}
           Chỉ hiện lịch hẹn đã tiếp nhận (thú cưng đang ở phòng khám) và chưa có
           chuồng. Chuồng cỡ {cage.size}
           {cage.isIsolated ? ', khu cách ly' : ''}.

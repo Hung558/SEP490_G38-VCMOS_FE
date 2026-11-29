@@ -1,3 +1,4 @@
+import AppointmentServiceService from '@/services/AppointmentServiceService';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import CageService, { type Cage } from '@/services/CageService';
@@ -12,6 +13,7 @@ import PetService from '@/services/PetService';
 import type { CageAssignment, StaffAppointment } from '@/types';
 import {
   CAGE_BOARD_REFRESH_MS,
+  cageOrdersFromMyQueue,
   CAGE_HOLDING_ORDER_STATUSES,
   getAssignmentOrder,
   getOrderPetId,
@@ -35,12 +37,14 @@ interface UseCageBoardOptions {
   canSeeOccupants: boolean;
   /** Receptionist can look orders up (owner phone) and assign/move/release */
   isReceptionist: boolean;
+  canAssign: boolean;
 }
 
 export const useCageBoard = ({
   active,
   canSeeOccupants,
   isReceptionist,
+  canAssign,
 }: UseCageBoardOptions) => {
   const [cages, setCages] = useState<Cage[]>([]);
   const [assignments, setAssignments] = useState<CageAssignment[]>([]);
@@ -200,23 +204,55 @@ export const useCageBoard = ({
 
   const assignmentsByCage = indexOpenAssignmentsByCage(assignments);
 
-  /** Checked-in orders without a cage, for "Xếp thú cưng" (Receptionist) */
+  /** Reception sees clinic orders; vet/spa use their token-scoped queue, never the reception-only endpoint. */
   const loadOrdersWithoutCage = useCallback(async () => {
-    const results = await Promise.all(
-      CAGE_HOLDING_ORDER_STATUSES.map(status =>
-        AppointmentOrderService.listStaffAppointments({
-          status,
-          page: 1,
-          limit: 100,
-        })
-      )
-    );
-    const orders = results.flatMap(r => r.data || []);
+    if (!canAssign) return [];
+    const orders = isReceptionist
+      ? (
+          await Promise.all(
+            CAGE_HOLDING_ORDER_STATUSES.map(status =>
+              AppointmentOrderService.listStaffAppointments({
+                status,
+                page: 1,
+                limit: 100,
+              })
+            )
+          )
+        ).flatMap(result => result.data || [])
+      : cageOrdersFromMyQueue(
+          (await AppointmentServiceService.listMyQueue()).data || []
+        );
     const open = await CageAssignmentService.listCageAssignments({
       active: true,
     });
-    return pickOrdersWithoutCage(orders, open.data || []);
-  }, []);
+    const candidates = pickOrdersWithoutCage(orders, open.data || []);
+    if (isReceptionist) return candidates;
+    const petIds = [
+      ...new Set(
+        candidates.map(getOrderPetId).filter((id): id is string => Boolean(id))
+      ),
+    ];
+    const pets = new Map(
+      await Promise.all(
+        petIds.map(async id => {
+          try {
+            return [id, (await PetService.getPetById(id)).pet] as const;
+          } catch {
+            return [id, undefined] as const;
+          }
+        })
+      )
+    );
+    return candidates.map(order => {
+      const pet = pets.get(getOrderPetId(order) || '');
+      return pet
+        ? {
+            ...order,
+            petId: { _id: pet._id, name: pet.name, weight: pet.weight },
+          }
+        : order;
+    });
+  }, [canAssign, isReceptionist]);
 
   /** Weight of an order's pet for the BR-11 check; undefined when unknown */
   const loadPetWeight = useCallback(
@@ -252,13 +288,15 @@ export const useCageBoard = ({
   );
 
   const assignPet = (cage: Cage, order: StaffAppointment) =>
-    runMutation(async () => {
-      await CageAssignmentService.createCageAssignment({
-        cageId: cage._id,
-        orderId: order._id,
-      });
-      toast.success(`Đã xếp ${order.code} vào chuồng ${cage.label}`);
-    });
+    !canAssign
+      ? Promise.resolve(false)
+      : runMutation(async () => {
+          await CageAssignmentService.createCageAssignment({
+            cageId: cage._id,
+            orderId: order._id,
+          });
+          toast.success(`Đã xếp ${order.code} vào chuồng ${cage.label}`);
+        });
 
   const releasePet = (cage: Cage, assignment: CageAssignment) =>
     runMutation(async () => {
