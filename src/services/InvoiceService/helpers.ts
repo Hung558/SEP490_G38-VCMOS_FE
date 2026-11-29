@@ -411,6 +411,8 @@ export interface PrescribedProduct {
   name: string;
   /** How many records prescribe it; each becomes its own line on the bill */
   lines: number;
+  /** One usage summary per prescription row; never infer a dispensing quantity. */
+  directions: string[];
 }
 
 /**
@@ -424,6 +426,10 @@ export const collectPrescribedProducts = (
       productId: string | { _id: string };
       productNameSnapshot?: string;
       unitSnapshot?: string;
+      dosage?: string;
+      frequency?: string;
+      durationDays?: number;
+      instructions?: string;
     }[];
   }[]
 ): PrescribedProduct[] => {
@@ -433,9 +439,22 @@ export const collectPrescribedProducts = (
       const id =
         typeof rx.productId === 'string' ? rx.productId : rx.productId?._id;
       if (!id) continue;
+      const directions =
+        [
+          rx.dosage?.trim() && `Liều dùng: ${rx.dosage.trim()}`,
+          rx.frequency?.trim() && `Tần suất: ${rx.frequency.trim()}`,
+          typeof rx.durationDays === 'number' &&
+            Number.isFinite(rx.durationDays) &&
+            rx.durationDays > 0 &&
+            `Thời gian: ${rx.durationDays} ngày`,
+          rx.instructions?.trim(),
+        ]
+          .filter(Boolean)
+          .join(' · ') || 'Chưa có hướng dẫn sử dụng trong đơn thuốc.';
       const found = byId.get(id);
       if (found) {
         found.lines += 1;
+        found.directions.push(directions);
         continue;
       }
       const base = rx.productNameSnapshot || 'Thuốc kê đơn';
@@ -443,6 +462,7 @@ export const collectPrescribedProducts = (
         productId: id,
         name: rx.unitSnapshot ? `${base} (${rx.unitSnapshot})` : base,
         lines: 1,
+        directions: [directions],
       });
     }
   }
