@@ -60,6 +60,7 @@ const CagesPage = () => {
     // GET /cage-assignments is open to clinic staff only (Admin gets 403)
     canSeeOccupants: !state.isAdmin,
     isReceptionist: state.isReceptionist,
+    canAssign: state.canAssign,
   });
 
   return (
@@ -98,7 +99,8 @@ const CagesPage = () => {
               lastUpdated={board.lastUpdated}
               mutating={board.mutating}
               canSeeOccupants={!state.isAdmin}
-              canManage={state.isReceptionist}
+              canAssign={state.canAssign}
+              canRelease={state.isReceptionist}
               onRefresh={() => void board.refresh()}
               onAssign={setAssigningCage}
               onRelease={(cage, assignment) =>
@@ -156,10 +158,11 @@ const CagesPage = () => {
         </Space>
       </Card>
 
-      {state.isReceptionist && (
+      {state.canAssign && (
         <CageBoardActionModal
           cage={assigningCage}
           submitting={board.mutating}
+          ownCasesOnly={!state.isReceptionist}
           loadOrdersWithoutCage={board.loadOrdersWithoutCage}
           loadPetWeight={board.loadPetWeight}
           onAssign={board.assignPet}

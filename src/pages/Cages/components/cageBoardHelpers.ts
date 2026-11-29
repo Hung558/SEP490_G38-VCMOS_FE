@@ -1,3 +1,5 @@
+import { normalizeRole } from '../../../constants/roles.ts';
+import type { MyQueueItem } from '../../../types/api/appointment-service.api.ts';
 // Pure helpers of the cage status board (SCR-19). Relative imports only, so
 // node:test can load this file directly.
 import type { Cage, CageZone } from '../../../types/api/cage.api.ts';
@@ -183,4 +185,38 @@ export const summarizeCageList = (cages: Cage[]): CageListSummary => {
     inpatient: usage(cages.filter(cage => cage.zone === 'InpatientWard')),
     isolated: usage(cages.filter(cage => cage.isIsolated)),
   };
+};
+
+/** Same assignment roles as POST /cage-assignments; not cage catalogue CRUD. */
+export const canAssignCages = (role?: string): boolean =>
+  ['Receptionist', 'Veterinarian', 'Groomer'].includes(normalizeRole(role));
+
+/** Staff can select only orders returned by their own authorized work queue. */
+export const cageOrdersFromMyQueue = (
+  items: readonly MyQueueItem[]
+): StaffAppointment[] => {
+  const orders: StaffAppointment[] = [];
+  const seen = new Set<string>();
+  for (const item of items) {
+    const order = item.orderId;
+    if (
+      !order ||
+      typeof order !== 'object' ||
+      !order._id ||
+      seen.has(order._id)
+    )
+      continue;
+    const status = CAGE_HOLDING_ORDER_STATUSES.find(
+      value => value === order.derivedStatus
+    );
+    if (!status) continue;
+    seen.add(order._id);
+    orders.push({
+      ...order,
+      derivedStatus: status,
+      createdAt: item.createdAt,
+      updatedAt: item.updatedAt,
+    });
+  }
+  return orders;
 };

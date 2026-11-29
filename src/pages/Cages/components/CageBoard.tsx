@@ -149,7 +149,8 @@ interface CageBoardProps {
   lastUpdated: Date | null;
   mutating: boolean;
   canSeeOccupants: boolean;
-  canManage: boolean;
+  canAssign: boolean;
+  canRelease: boolean;
   onRefresh: () => void;
   onAssign: (cage: Cage) => void;
   onRelease: (cage: Cage, assignment: CageAssignment) => void;
@@ -165,7 +166,8 @@ const CageBoard = ({
   lastUpdated,
   mutating,
   canSeeOccupants,
-  canManage,
+  canAssign,
+  canRelease,
   onRefresh,
   onAssign,
   onRelease,
@@ -261,9 +263,9 @@ const CageBoard = ({
   };
 
   const renderActions = (cage: Cage, assignment?: CageAssignment) => {
-    if (!canManage) return null;
     const inpatientWard = cage.zone === 'InpatientWard';
     if (cage.status === 'Available') {
+      if (!canAssign) return null;
       if (inpatientWard)
         return <Text type="secondary">Bác sĩ xếp chuồng khi nhập viện.</Text>;
       return (
@@ -279,7 +281,7 @@ const CageBoard = ({
         </Button>
       );
     }
-    if (!assignment) return null;
+    if (!canRelease || !assignment) return null;
     // The BE has no move API (UC-30): to move, release here and place the pet again
     return (
       <>
