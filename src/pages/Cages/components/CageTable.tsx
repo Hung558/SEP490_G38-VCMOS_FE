@@ -12,6 +12,7 @@ import type { ColumnsType } from 'antd/es/table';
 import { EditOutlined, EyeOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import {
+  getCageZoneLabel,
   cageIsolationLabels,
   cageSizeLabels,
   cageStatusColors,
@@ -72,16 +73,19 @@ const CageTable = ({
       ),
     },
     {
-      title: 'Khu vực',
+      // 29/11: the zone column reads Nội trú / Bán trú
+      title: 'Nội trú / Bán trú',
       dataIndex: 'zone',
       key: 'zone',
       width: 160,
-      render: zone =>
-        zone === 'InpatientWard'
-          ? 'Khu nội trú'
-          : zone === 'Holding'
-            ? 'Khu chờ'
-            : 'Chưa xác định',
+      render: zone => (
+        <Tag
+          color={zone === 'InpatientWard' ? 'blue' : 'cyan'}
+          style={{ fontWeight: 500 }}
+        >
+          {getCageZoneLabel(zone)}
+        </Tag>
+      ),
     },
     {
       title: 'Kích thước',

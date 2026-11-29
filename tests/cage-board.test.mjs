@@ -132,7 +132,8 @@ test('page summary counts every cage, per zone and isolated (24/11)', async () =
   const summary = summarizeCageList([
     cage('Available', 'Holding'),
     cage('Occupied', 'Holding', true),
-    cage('Available', undefined), // no zone: holding area, as the BE defaults
+    // 29/11: only Nội trú and Bán trú; a cage not marked Nội trú is Bán trú
+    cage('Available', undefined),
     cage('Occupied', 'InpatientWard'),
     cage('Available', 'InpatientWard', true),
   ]);
@@ -145,4 +146,34 @@ test('page summary counts every cage, per zone and isolated (24/11)', async () =
     isolated: { used: 1, total: 2 },
   });
   assert.deepEqual(summarizeCageList([]).holding, { used: 0, total: 0 });
+});
+
+test('board parts: Nội trú, then Bán trú; a cage without a zone is Bán trú (29/11)', async () => {
+  const { groupCagesByZone } = await import(
+    '../src/pages/Cages/components/cageBoardHelpers.ts'
+  );
+  const parts = groupCagesByZone([
+    cage('B-10', { zone: 'Holding' }),
+    cage('N-2', { zone: 'InpatientWard' }),
+    cage('B-2', { zone: 'Holding', status: 'Occupied' }),
+    cage('A-01'),
+  ]);
+  assert.deepEqual(
+    parts.map(p => [p.key, p.title, p.cages.map(c => c.label)]),
+    [
+      ['InpatientWard', 'Nội trú', ['N-2']],
+      ['Holding', 'Bán trú', ['A-01', 'B-2', 'B-10']],
+    ]
+  );
+  // Both parts always show, even empty
+  assert.deepEqual(
+    groupCagesByZone([cage('B-1', { zone: 'Holding' })]).map(p => [
+      p.key,
+      p.cages.length,
+    ]),
+    [
+      ['InpatientWard', 0],
+      ['Holding', 1],
+    ]
+  );
 });

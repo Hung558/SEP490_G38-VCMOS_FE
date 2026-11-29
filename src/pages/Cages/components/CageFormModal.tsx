@@ -9,6 +9,7 @@ import {
   validateCageSize,
   type Cage,
   type CageFormValues,
+  type CageZone,
 } from '@/services/CageService';
 
 interface CageFormModalProps {
@@ -41,12 +42,16 @@ const CageFormModal = ({
       form.setFieldsValue({
         label: editingCage.label,
         size: editingCage.size,
+        // An older cage without a zone shows as Bán trú; saving sets it
+        zone:
+          editingCage.zone === 'InpatientWard' ? 'InpatientWard' : 'Holding',
         isIsolated: Boolean(editingCage.isIsolated),
         status: editingCage.status,
       });
     } else {
       form.resetFields();
       form.setFieldsValue({
+        zone: 'Holding',
         isIsolated: false,
         status: 'Available',
       });
@@ -93,6 +98,7 @@ const CageFormModal = ({
         disabled={saving}
         onFinish={onSubmit}
         initialValues={{
+          zone: 'Holding',
           isIsolated: false,
           status: 'Available',
         }}
@@ -144,6 +150,22 @@ const CageFormModal = ({
             }))}
             disabled={saving}
           />
+        </Form.Item>
+
+        {/* 29/11: the BE zone, InpatientWard (on) or Holding (off) */}
+        <Form.Item
+          name="zone"
+          label="Khu vực nội trú"
+          valuePropName="checked"
+          getValueProps={(zone: CageZone | undefined) => ({
+            checked: zone === 'InpatientWard',
+          })}
+          normalize={(checked: boolean): CageZone =>
+            checked ? 'InpatientWard' : 'Holding'
+          }
+          extra="Bật nếu chuồng dùng cho thú cưng nằm viện (nội trú). Tắt là chuồng bán trú: giữ thú cưng trong ngày khi chờ dịch vụ hoặc chờ chủ đón."
+        >
+          <Switch disabled={saving} />
         </Form.Item>
 
         <Form.Item

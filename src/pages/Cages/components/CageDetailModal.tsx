@@ -1,6 +1,7 @@
 import { Alert, Button, Descriptions, Modal, Skeleton, Tag } from 'antd';
 import dayjs from 'dayjs';
 import {
+  getCageZoneLabel,
   cageIsolationLabels,
   cageSizeLabels,
   cageStatusColors,
@@ -58,12 +59,8 @@ const CageDetailModal = ({
           <Descriptions.Item label="Nhãn chuồng">
             <strong>{cage.label}</strong>
           </Descriptions.Item>
-          <Descriptions.Item label="Khu vực">
-            {cage.zone === 'InpatientWard'
-              ? 'Khu nội trú'
-              : cage.zone === 'Holding'
-                ? 'Khu chờ'
-                : 'Chưa xác định'}
+          <Descriptions.Item label="Nội trú / Bán trú">
+            {getCageZoneLabel(cage.zone)}
           </Descriptions.Item>
           <Descriptions.Item label="Giới hạn cân nặng riêng">
             {cage.maxWeightKg == null

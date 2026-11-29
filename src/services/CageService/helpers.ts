@@ -8,6 +8,7 @@ import type {
   CageSort,
   CageStatus,
   CageUpdatePayload,
+  CageZone,
 } from '../../types/api/cage.api.ts';
 
 // BR-11: tải trọng tối đa theo cỡ chuồng, giống canCageAccommodatePet của BE
@@ -75,6 +76,25 @@ export const cageSizeLabels: Record<CageSize, string> = {
   L: 'Lớn (L)',
   XL: 'Rất lớn (XL)',
 };
+
+export const CAGE_ZONES: CageZone[] = ['InpatientWard', 'Holding'];
+
+/** 29/11: the BE zones as the clinic names them (InpatientWard / Holding) */
+export const cageZoneLabels: Record<CageZone, string> = {
+  InpatientWard: 'Nội trú',
+  Holding: 'Bán trú',
+};
+
+/**
+ * Only two kinds (user, 29/11): a cage not marked Nội trú is Bán trú. Older
+ * cages created before the zone field have none and count as Bán trú; saving
+ * them once in "Sửa" writes Holding.
+ */
+export const getCageZone = (zone?: string | null): CageZone =>
+  zone === 'InpatientWard' ? 'InpatientWard' : 'Holding';
+
+export const getCageZoneLabel = (zone?: string | null): string =>
+  cageZoneLabels[getCageZone(zone)];
 
 export const cageIsolationLabels: Record<string, string> = {
   true: 'Có cách ly',
@@ -228,6 +248,8 @@ export const buildCageCreatePayload = (
   const payload: CageCreatePayload = {
     label: (values.label || '').trim(),
     size: values.size as CageSize,
+    zone:
+      values.zone && CAGE_ZONES.includes(values.zone) ? values.zone : 'Holding',
     isIsolated: Boolean(values.isIsolated),
     status: values.status || 'Available',
   };
@@ -246,6 +268,10 @@ export const buildCageUpdatePayload = (
 
   if (values.size !== undefined && CAGE_SIZES.includes(values.size)) {
     payload.size = values.size;
+  }
+
+  if (values.zone !== undefined && CAGE_ZONES.includes(values.zone)) {
+    payload.zone = values.zone;
   }
 
   if (typeof values.isIsolated === 'boolean') {
@@ -302,6 +328,8 @@ export const extractApiError = (
           fieldErrors.label = err;
         } else if (err.includes('Kích thước chuồng')) {
           fieldErrors.size = err;
+        } else if (err.includes('Khu vực chuồng')) {
+          fieldErrors.zone = err;
         } else if (err.includes('cách ly')) {
           fieldErrors.isIsolated = err;
         } else if (err.includes('Trạng thái chuồng')) {

@@ -1,5 +1,7 @@
 export type CageSize = 'S' | 'M' | 'L' | 'XL';
 export type CageStatus = 'Available' | 'Occupied';
+/** InpatientWard = chuồng nội trú; Holding = chuồng bán trú (BE default for new cages) */
+export type CageZone = 'Holding' | 'InpatientWard';
 
 export interface Cage {
   _id: string;
@@ -7,7 +9,8 @@ export interface Cage {
   size: CageSize;
   /** Overrides the size limit of BR-11 when set */
   maxWeightKg?: number | null;
-  zone?: 'Holding' | 'InpatientWard';
+  /** Missing on cages created before the field existed: the BE treats them as neither zone */
+  zone?: CageZone;
   isIsolated: boolean;
   status: CageStatus;
   createdAt?: string;
@@ -47,6 +50,7 @@ export interface CageListData {
 export interface CageCreatePayload {
   label: string;
   size: CageSize;
+  zone?: CageZone;
   isIsolated?: boolean;
   status?: CageStatus;
 }
@@ -54,6 +58,7 @@ export interface CageCreatePayload {
 export interface CageUpdatePayload {
   label?: string;
   size?: CageSize;
+  zone?: CageZone;
   isIsolated?: boolean;
   status?: CageStatus;
 }
@@ -61,6 +66,7 @@ export interface CageUpdatePayload {
 export interface CageFormValues {
   label?: string;
   size?: CageSize;
+  zone?: CageZone;
   isIsolated?: boolean;
   status?: CageStatus;
 }

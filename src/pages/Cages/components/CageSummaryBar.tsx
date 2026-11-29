@@ -9,7 +9,7 @@ import {
   StopOutlined,
 } from '@ant-design/icons';
 import { StatGrid, StatTile } from '@/components/dashboard';
-import CageService from '@/services/CageService';
+import CageService, { cageZoneLabels } from '@/services/CageService';
 import { summarizeCageList, type CageListSummary } from './cageBoardHelpers';
 
 /**
@@ -81,14 +81,14 @@ const CageSummaryBar: React.FC<{ refreshKey: unknown }> = ({ refreshKey }) => {
       <StatTile
         icon={<HomeOutlined />}
         tone="blue"
-        label="Khu chờ"
+        label={cageZoneLabels.Holding}
         value={ratio(summary.holding)}
         caption="Đang dùng / tổng"
       />
       <StatTile
         icon={<MedicineBoxOutlined />}
         tone="violet"
-        label="Khu nội trú"
+        label={cageZoneLabels.InpatientWard}
         value={ratio(summary.inpatient)}
         caption="Đang dùng / tổng"
       />

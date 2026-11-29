@@ -26,6 +26,7 @@ import {
   CAGE_BOARD_REFRESH_MS,
   formatTimeInCage,
   getAssignmentOrder,
+  groupCagesByZone,
   sortCagesForBoard,
   summarizeCages,
 } from './cageBoardHelpers';
@@ -48,6 +49,29 @@ const Toolbar = styled.div`
   justify-content: space-between;
   gap: 12px;
   margin-bottom: 16px;
+`;
+
+const ZoneSection = styled.section`
+  & + & {
+    margin-top: 24px;
+  }
+
+  .zone-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 12px;
+    margin-bottom: 10px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid #e2e8f0;
+  }
+
+  .zone-head h3 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+    color: #0f172a;
+  }
 `;
 
 const Grid = styled.div`
@@ -148,6 +172,8 @@ const CageBoard = ({
 }: CageBoardProps) => {
   const visible = sortCagesForBoard(cages);
   const summary = summarizeCages(visible);
+  // 29/11: Nội trú and Bán trú each get their own part of the board
+  const sections = groupCagesByZone(visible);
   const now = Date.now();
 
   const renderOccupant = (assignment: CageAssignment) => {
@@ -282,6 +308,48 @@ const CageBoard = ({
     );
   };
 
+  const renderCard = (cage: Cage) => {
+    const occupied = cage.status === 'Occupied';
+    const assignment = assignmentsByCage.get(cage._id);
+    return (
+      <Card
+        key={cage._id}
+        $occupied={occupied}
+        aria-label={`Chuồng ${cage.label}, ${occupied ? 'đang có thú cưng' : 'trống'}`}
+      >
+        <div className="cage-head">
+          <div>
+            <div className="cage-label">{cage.label}</div>
+            <Text type="secondary" style={{ fontSize: 12 }}>
+              Cỡ {cage.size}
+            </Text>
+          </div>
+          <Space size={4} wrap style={{ justifyContent: 'flex-end' }}>
+            {cage.isIsolated && <Tag color="error">Cách ly</Tag>}
+            {occupied ? (
+              <Tag key="occupied" style={OCCUPIED_TAG}>
+                Đang dùng
+              </Tag>
+            ) : (
+              <Tag
+                key="available"
+                color="success"
+                style={{ marginInlineEnd: 0 }}
+              >
+                Trống
+              </Tag>
+            )}
+          </Space>
+        </div>
+
+        {occupied &&
+          (assignment ? renderOccupant(assignment) : renderNoPet(cage))}
+
+        <div className="cage-actions">{renderActions(cage, assignment)}</div>
+      </Card>
+    );
+  };
+
   return (
     <div>
       <Toolbar>
@@ -324,54 +392,28 @@ const CageBoard = ({
       ) : visible.length === 0 ? (
         <Empty description="Phòng khám chưa có chuồng nào" />
       ) : (
-        <Grid>
-          {visible.map(cage => {
-            const occupied = cage.status === 'Occupied';
-            const assignment = assignmentsByCage.get(cage._id);
-            return (
-              <Card
-                key={cage._id}
-                $occupied={occupied}
-                aria-label={`Chuồng ${cage.label}, ${occupied ? 'đang có thú cưng' : 'trống'}`}
-              >
-                <div className="cage-head">
-                  <div>
-                    <div className="cage-label">{cage.label}</div>
-                    <Text type="secondary" style={{ fontSize: 12 }}>
-                      Cỡ {cage.size}
-                    </Text>
-                  </div>
-                  <Space size={4} wrap style={{ justifyContent: 'flex-end' }}>
-                    {cage.zone === 'InpatientWard' && (
-                      <Tag color="blue">Nội trú</Tag>
-                    )}
-                    {cage.isIsolated && <Tag color="error">Cách ly</Tag>}
-                    {occupied ? (
-                      <Tag key="occupied" style={OCCUPIED_TAG}>
-                        Đang dùng
-                      </Tag>
-                    ) : (
-                      <Tag
-                        key="available"
-                        color="success"
-                        style={{ marginInlineEnd: 0 }}
-                      >
-                        Trống
-                      </Tag>
-                    )}
-                  </Space>
-                </div>
-
-                {occupied &&
-                  (assignment ? renderOccupant(assignment) : renderNoPet(cage))}
-
-                <div className="cage-actions">
-                  {renderActions(cage, assignment)}
-                </div>
-              </Card>
-            );
-          })}
-        </Grid>
+        sections.map(section => {
+          const counts = summarizeCages(section.cages);
+          const headingId = `cage-zone-${section.key}`;
+          return (
+            <ZoneSection key={section.key} aria-labelledby={headingId}>
+              <div className="zone-head">
+                <h3 id={headingId}>{section.title}</h3>
+                <Text type="secondary">
+                  Trống <Text strong>{counts.available}</Text> / {counts.total}{' '}
+                  chuồng
+                </Text>
+              </div>
+              {section.cages.length === 0 ? (
+                <Text type="secondary">
+                  Chưa có chuồng {section.title.toLowerCase()}.
+                </Text>
+              ) : (
+                <Grid>{section.cages.map(renderCard)}</Grid>
+              )}
+            </ZoneSection>
+          );
+        })
       )}
     </div>
   );
