@@ -310,6 +310,11 @@ const ExamRecordCase = ({
     getServiceRefCategory(item.serviceId)
   );
   const examAction = getExamAction(item, role);
+  // 29/11 (user): once the owner has paid (order Done) the exam is closed, so
+  // "Cận lâm sàng" goes away like "Nhập viện nội trú"
+  const canOpenSubtasks =
+    (examAction === 'continue' || examAction === 'view') &&
+    order?.derivedStatus !== 'Done';
   const admissionPetId = pet?._id || order?.petId;
   const admissionOrderId = order?._id;
   const canAdmit = Boolean(
@@ -470,7 +475,7 @@ const ExamRecordCase = ({
                 </Button>
               )
             )}
-            {(examAction === 'continue' || examAction === 'view') && (
+            {canOpenSubtasks && (
               <Button onClick={() => setSubtasksOpen(true)}>
                 Cận lâm sàng
               </Button>
@@ -534,7 +539,7 @@ const ExamRecordCase = ({
           }}
         />
       )}
-      {subtasksOpen && (examAction === 'continue' || examAction === 'view') && (
+      {subtasksOpen && canOpenSubtasks && (
         <ServiceSubtasksModal
           serviceId={appointmentServiceId}
           workTime={item.scheduledStart || order?.slotStart}
