@@ -31,7 +31,6 @@ import {
   DeleteOutlined,
   CopyOutlined,
   CheckOutlined,
-  PlusCircleOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import AppointmentOrderService, {
@@ -45,10 +44,10 @@ import AppointmentOrderService, {
 } from '@/services/AppointmentOrderService';
 import type { OnlineAppointment, AppointmentStatus } from '@/types';
 import AppointmentDetailModal from './components/AppointmentDetailModal';
-import AddAppointmentServiceModal from './components/AddAppointmentServiceModal';
+import { useActiveInpatientOrders } from '@/hooks/useActiveInpatientOrders';
+import { INPATIENT_STAY_LABEL } from '@/services/PetTimelineService';
 import CancelReasonModal from '@/components/appointment/CancelReasonModal';
 import {
-  isAppointmentEligibleForService,
   isUserPetOwner,
   getAppointmentServiceStaffName,
 } from '@/services/AppointmentServiceService';
@@ -313,10 +312,6 @@ const DashboardPage: React.FC = () => {
   const [isAppointmentDetailOpen, setIsAppointmentDetailOpen] = useState(false);
   const [detailRefreshCount, setDetailRefreshCount] = useState(0);
 
-  const [appointmentToAddService, setAppointmentToAddService] =
-    useState<OnlineAppointment | null>(null);
-  const [isAddServiceModalOpen, setIsAddServiceModalOpen] = useState(false);
-
   // Cancellation State
   const [appointmentToCancel, setAppointmentToCancel] =
     useState<OnlineAppointment | null>(null);
@@ -328,6 +323,8 @@ const DashboardPage: React.FC = () => {
   const effectiveUser =
     user || (storedUser && typeof storedUser === 'object' ? storedUser : null);
   const isPetOwner = isUserPetOwner(effectiveUser);
+  // 29/11: same "Đang nội trú" as the reception, from the pets' inpatient records
+  const admittedOrderIds = useActiveInpatientOrders(appointments, isPetOwner);
 
   // All pets cached for petId -> Pet name mapping
   const [allPets, setAllPets] = useState<Pet[]>([]);
@@ -644,7 +641,11 @@ const DashboardPage: React.FC = () => {
       key: 'derivedStatus',
       width: 140,
       render: (derivedStatus: AppointmentStatus, record: OnlineAppointment) => {
-        const tag = (
+        const inpatient =
+          derivedStatus === 'WaitOwner' && admittedOrderIds.has(record._id);
+        const tag = inpatient ? (
+          <Tag color="geekblue">{INPATIENT_STAY_LABEL}</Tag>
+        ) : (
           <Tag color={getAppointmentStatusColor(derivedStatus)}>
             {getOrderStatusText(record)}
           </Tag>
@@ -659,8 +660,16 @@ const DashboardPage: React.FC = () => {
               tag
             )}
             {/* Nghiệp vụ 4.6: the bill is made and paid at the desk on pick-up */}
-            {derivedStatus === 'WaitOwner' && (
-              <span className="status-hint">Đến đón, thanh toán tại quầy</span>
+            {inpatient ? (
+              <span className="status-hint">
+                Đón và thanh toán sau khi bác sĩ cho xuất viện
+              </span>
+            ) : (
+              derivedStatus === 'WaitOwner' && (
+                <span className="status-hint">
+                  Đến đón, thanh toán tại quầy
+                </span>
+              )
             )}
           </StatusCell>
         );
@@ -672,7 +681,8 @@ const DashboardPage: React.FC = () => {
       width: 320,
       fixed: 'right' as const,
       render: (_: unknown, record: OnlineAppointment) => {
-        const isEligible = isAppointmentEligibleForService(record);
+        // 28/11: owners no longer add services here; the receptionist adds
+        // them in the appointment detail (POST /appointment-services)
         return (
           <RowActions>
             <Button
@@ -686,19 +696,6 @@ const DashboardPage: React.FC = () => {
             >
               Chi tiết
             </Button>
-            {isPetOwner && isEligible && (
-              <Button
-                size="small"
-                className="act-add"
-                icon={<PlusCircleOutlined />}
-                onClick={() => {
-                  setAppointmentToAddService(record);
-                  setIsAddServiceModalOpen(true);
-                }}
-              >
-                Thêm dịch vụ
-              </Button>
-            )}
             {isPetOwner && canOwnerCancelAppointment(record) && (
               <Button
                 size="small"
@@ -1375,6 +1372,10 @@ const DashboardPage: React.FC = () => {
       <AppointmentDetailModal
         open={isAppointmentDetailOpen}
         appointmentId={selectedAppointmentId}
+        admitted={
+          Boolean(selectedAppointmentId) &&
+          admittedOrderIds.has(selectedAppointmentId ?? '')
+        }
         onClose={() => {
           setIsAppointmentDetailOpen(false);
           setSelectedAppointmentId(null);
@@ -1385,10 +1386,6 @@ const DashboardPage: React.FC = () => {
         onUpdated={() => {
           fetchAppointments();
           refreshVisits();
-        }}
-        onAddService={apt => {
-          setAppointmentToAddService(apt);
-          setIsAddServiceModalOpen(true);
         }}
       />
 
@@ -1416,27 +1413,6 @@ const DashboardPage: React.FC = () => {
           onConfirm={handleConfirmCancelAppointment}
         />
       )}
-
-      {/* Add Service to Online Appointment Modal */}
-      <AddAppointmentServiceModal
-        open={isAddServiceModalOpen}
-        appointment={appointmentToAddService}
-        pet={
-          appointmentToAddService
-            ? petsMap.get(appointmentToAddService.petId)
-            : undefined
-        }
-        onClose={() => {
-          setIsAddServiceModalOpen(false);
-          setAppointmentToAddService(null);
-        }}
-        onSuccess={() => {
-          // Re-fetch appointments to refresh table state and detail modal
-          fetchAppointments();
-          refreshVisits();
-          setDetailRefreshCount(c => c + 1);
-        }}
-      />
     </DashboardWrapper>
   );
 };

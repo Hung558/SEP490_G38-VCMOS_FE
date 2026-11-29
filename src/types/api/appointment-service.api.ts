@@ -1,4 +1,5 @@
 import type {
+  AppointmentStatus,
   OnlineAppointment,
   RecordedReceptionIntake,
 } from './appointment.api';
@@ -115,6 +116,26 @@ export interface CreateCombinedOnlineBookingResponse {
 export interface ListOrderServicesResponse {
   message: string;
   data: OnlineAppointmentService[];
+}
+
+/**
+ * POST /api/appointment-services (Receptionist, 28/11): add a service to an
+ * order whose pet is at the clinic (CheckedIn, InProgress, WaitOwner, no invoice)
+ */
+export interface AddOrderServicePayload {
+  orderId: string;
+  serviceId: string;
+  isEmergency?: boolean;
+}
+
+export interface AddOrderServiceResponse {
+  message: string;
+  data: {
+    /** Booked, no staff yet: assign-staff puts it in the staff member's queue */
+    appointmentService: OnlineAppointmentService;
+    /** The order status after the call: a WaitOwner order is InProgress again */
+    orderStatus: AppointmentStatus;
+  };
 }
 
 /** PATCH /api/appointment-services/:id/assign-staff (Receptionist) */

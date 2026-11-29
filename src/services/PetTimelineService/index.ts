@@ -16,3 +16,4 @@ export { listPetTimeline };
 export default PetTimelineService;
 export * from './types';
 export * from './helpers';
+export * from './inpatientStays';

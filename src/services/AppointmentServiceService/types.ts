@@ -11,6 +11,8 @@ export type {
   CreateCombinedOnlineBookingPayload,
   CreateCombinedOnlineBookingResponse,
   ListOrderServicesResponse,
+  AddOrderServicePayload,
+  AddOrderServiceResponse,
   AssignStaffResponse,
   QueueOrderRef,
   MyQueueItem,

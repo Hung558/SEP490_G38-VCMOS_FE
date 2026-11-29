@@ -18,7 +18,6 @@ import {
   CheckOutlined,
   InfoCircleOutlined,
   CloseOutlined,
-  PlusCircleOutlined,
   MedicineBoxOutlined,
   ClockCircleOutlined,
   DollarOutlined,
@@ -42,7 +41,6 @@ import AppointmentOrderService, {
   getOwnerCancelState,
 } from '@/services/AppointmentOrderService';
 import AppointmentServiceService, {
-  isAppointmentEligibleForService,
   isUserPetOwner,
   getAppointmentServiceStatusLabel,
   getAppointmentServiceStatusColor,
@@ -66,6 +64,7 @@ import InvoiceService, {
 } from '@/services/InvoiceService';
 import InvoiceDetailView from '@/components/invoice/InvoiceDetailView';
 import InvoicePdfButton from '@/components/invoice/InvoicePdfButton';
+import { INPATIENT_STAY_LABEL } from '@/services/PetTimelineService';
 import type {
   Invoice,
   OnlineAppointment,
@@ -80,10 +79,11 @@ export interface AppointmentDetailModalProps {
   appointmentId: string | null;
   onClose: () => void;
   petsMap: Map<string, Pet>;
-  onAddService?: (appointment: OnlineAppointment) => void;
   onUpdated?: () => void;
   isPetOwner?: boolean;
   refreshTrigger?: number;
+  /** 29/11: the vet admitted the pet for this order and has not discharged it */
+  admitted?: boolean;
 }
 
 const DetailWrapper = styled.div`
@@ -135,10 +135,10 @@ const AppointmentDetailModal: React.FC<AppointmentDetailModalProps> = ({
   appointmentId,
   onClose,
   petsMap,
-  onAddService,
   onUpdated,
   isPetOwner,
   refreshTrigger,
+  admitted = false,
 }) => {
   const { user } = useAuth();
   const storedUser = storage.getLocalStorage<any>(STORAGE.USER_INFO);
@@ -154,6 +154,8 @@ const AppointmentDetailModal: React.FC<AppointmentDetailModalProps> = ({
   const [appointment, setAppointment] = useState<OnlineAppointment | null>(
     null
   );
+  // 29/11: an admitted pet's order stays WaitOwner on the BE
+  const inpatientStay = admitted && appointment?.derivedStatus === 'WaitOwner';
   const [copiedCode, setCopiedCode] = useState(false);
   // Service whose SOAP record is open
   const [recordServiceId, setRecordServiceId] = useState<string | null>(null);
@@ -368,22 +370,6 @@ const AppointmentDetailModal: React.FC<AppointmentDetailModalProps> = ({
               </span>
             </Tooltip>
           ),
-        appointment &&
-          resolvedIsPetOwner &&
-          isAppointmentEligibleForService(appointment) &&
-          onAddService && (
-            <Button
-              key="add-service"
-              type="primary"
-              icon={<PlusCircleOutlined />}
-              style={{ background: '#0d9488', borderColor: '#0d9488' }}
-              onClick={() => {
-                onAddService(appointment);
-              }}
-            >
-              Thêm dịch vụ
-            </Button>
-          ),
         <Button key="close" icon={<CloseOutlined />} onClick={onClose}>
           Đóng
         </Button>,
@@ -426,10 +412,16 @@ const AppointmentDetailModal: React.FC<AppointmentDetailModalProps> = ({
 
               <div>
                 <Tag
-                  color={getAppointmentStatusColor(appointment.derivedStatus)}
+                  color={
+                    inpatientStay
+                      ? 'geekblue'
+                      : getAppointmentStatusColor(appointment.derivedStatus)
+                  }
                   style={{ fontSize: 13, padding: '4px 10px', borderRadius: 6 }}
                 >
-                  {getOrderStatusText(appointment)}
+                  {inpatientStay
+                    ? INPATIENT_STAY_LABEL
+                    : getOrderStatusText(appointment)}
                 </Tag>
               </div>
             </div>
@@ -457,7 +449,16 @@ const AppointmentDetailModal: React.FC<AppointmentDetailModalProps> = ({
             {/* Nghiệp vụ 8.2, 4.6: Wait Owner → the owner comes, the
                 receptionist bills, the owner pays at the desk → Done */}
             {resolvedIsPetOwner &&
-              appointment.derivedStatus === 'WaitOwner' && (
+              appointment.derivedStatus === 'WaitOwner' &&
+              (inpatientStay ? (
+                <Alert
+                  type="info"
+                  showIcon
+                  message="Bé đang được điều trị nội trú tại phòng khám."
+                  description="Bạn theo dõi nhật ký nội trú ở Hành trình của bé. Khi bác sĩ cho xuất viện, bạn đến đón và thanh toán tại quầy."
+                  style={{ marginBottom: 16 }}
+                />
+              ) : (
                 <Alert
                   type="success"
                   showIcon
@@ -465,7 +466,7 @@ const AppointmentDetailModal: React.FC<AppointmentDetailModalProps> = ({
                   description={PAY_AT_COUNTER_TEXT}
                   style={{ marginBottom: 16 }}
                 />
-              )}
+              ))}
             {invoice && (
               <Alert
                 type={invoice.paymentStatus === 'Paid' ? 'info' : 'warning'}
@@ -520,10 +521,16 @@ const AppointmentDetailModal: React.FC<AppointmentDetailModalProps> = ({
 
               <Descriptions.Item label="Trạng thái chu trình">
                 <Tag
-                  color={getAppointmentStatusColor(appointment.derivedStatus)}
+                  color={
+                    inpatientStay
+                      ? 'geekblue'
+                      : getAppointmentStatusColor(appointment.derivedStatus)
+                  }
                 >
-                  {getOrderStatusText(appointment)} ({appointment.derivedStatus}
-                  )
+                  {inpatientStay
+                    ? INPATIENT_STAY_LABEL
+                    : getOrderStatusText(appointment)}{' '}
+                  ({appointment.derivedStatus})
                 </Tag>
               </Descriptions.Item>
 

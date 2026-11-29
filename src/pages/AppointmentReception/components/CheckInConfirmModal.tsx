@@ -54,6 +54,7 @@ import {
   getDefaultCheckInCageId,
   getDefaultCheckInStaffId,
   getReservedCageProblem,
+  groupCheckInCageChoices,
 } from './checkInHelpers';
 
 const { Text } = Typography;
@@ -577,9 +578,9 @@ const CheckInForm = ({
               </Button>
             </Space>
           ) : requiresIsolation ? (
-            'Chỉ hiện chuồng cách ly vừa cân nặng thú cưng.'
+            'Chỉ hiện chuồng bán trú cách ly vừa cân nặng thú cưng.'
           ) : (
-            'Chỉ hiện chuồng trống vừa cân nặng thú cưng.'
+            'Chỉ hiện chuồng bán trú trống vừa cân nặng thú cưng.'
           ))
         }
       >
@@ -588,9 +589,14 @@ const CheckInForm = ({
           placeholder="Chọn chuồng trống"
           loading={cagesLoading}
           disabled={Boolean(cageBlockedReason) && !cageId}
-          options={choices.map(({ cage }) => ({
-            value: cage._id,
-            label: receptionCageLabel(cage),
+          // Nghiệp vụ: check-in only uses Bán trú; Nội trú comes with the vet's admission
+          options={groupCheckInCageChoices(choices).map(group => ({
+            label: group.title,
+            title: group.title,
+            options: group.choices.map(({ cage }) => ({
+              value: cage._id,
+              label: receptionCageLabel(cage),
+            })),
           }))}
           notFoundContent={
             cagesLoading

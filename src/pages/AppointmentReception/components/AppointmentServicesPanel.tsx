@@ -9,7 +9,11 @@ import {
   Tag,
   Typography,
 } from 'antd';
-import { FileTextOutlined, TeamOutlined } from '@ant-design/icons';
+import {
+  FileTextOutlined,
+  PlusOutlined,
+  TeamOutlined,
+} from '@ant-design/icons';
 import axios from 'axios';
 import dayjs from 'dayjs';
 import { toast } from 'sonner';
@@ -33,6 +37,7 @@ import AppointmentServiceService, {
   getServiceRefCategory,
   getServiceRefId,
   getStaffRefId,
+  isPetAtClinicOrder,
   isQueueingOrder,
 } from '@/services/AppointmentServiceService';
 import {
@@ -45,8 +50,13 @@ import StaffService, {
   getServiceStaffRole,
 } from '@/services/StaffService';
 import { pickSpecialtyAssignment } from '@/services/StaffService/specialty';
-import { serviceCategoryLabels } from '@/services/ServiceService';
-import type { ServiceCategory } from '@/services/ServiceService';
+import ServiceService, {
+  serviceCategoryLabels,
+} from '@/services/ServiceService';
+import type {
+  Service as CatalogService,
+  ServiceCategory,
+} from '@/services/ServiceService';
 import { getRoleLabel } from '@/constants/roles';
 import { OrderServiceCard } from './styles';
 import { isReceptionSpecialtyRoutingEnabled } from './receptionIntakeFeature';
@@ -118,6 +128,15 @@ const AppointmentServicesPanel = ({
     useState<OnlineAppointmentService | null>(null);
   const [cancelSubmitting, setCancelSubmitting] = useState(false);
 
+  // 28/11: the receptionist adds a service to the order (owners no longer can)
+  const [adding, setAdding] = useState(false);
+  const [catalog, setCatalog] = useState<CatalogService[]>([]);
+  const [catalogLoading, setCatalogLoading] = useState(false);
+  const [catalogError, setCatalogError] = useState(false);
+  const [newServiceId, setNewServiceId] = useState<string>();
+  const [addSubmitting, setAddSubmitting] = useState(false);
+  const catalogAbortRef = useRef<AbortController | null>(null);
+
   const orderId = appointment._id;
   const orderStatus = appointment.derivedStatus;
   const orderBlockReason = getAssignStaffBlockReason(undefined, orderStatus);
@@ -173,13 +192,17 @@ const AppointmentServicesPanel = ({
       const res = await AppointmentServiceService.listOrderServices(orderId, {
         signal: controller.signal,
       });
-      if (!controller.signal.aborted) setItems(res.data || []);
+      if (controller.signal.aborted) return undefined;
+      const list = res.data || [];
+      setItems(list);
+      return list;
     } catch (err: unknown) {
-      if (isAbort(err)) return;
+      if (isAbort(err)) return undefined;
       setError(
         extractApiError(err, 'Không thể tải danh sách dịch vụ của lịch hẹn')
           .message
       );
+      return undefined;
     } finally {
       if (!controller.signal.aborted) setLoading(false);
     }
@@ -239,6 +262,92 @@ const AppointmentServicesPanel = ({
     setSelectedStaffId(undefined);
     setSelectedSpecialty(undefined);
     setStaffLoading(false);
+  };
+
+  // 28/11: the pet is at the clinic (checked in, not paid yet): the receptionist
+  // adds a service, then assigns it; a Chờ chủ đón order goes back to Đang thực hiện
+  const canAddService = canAssign && isPetAtClinicOrder(orderStatus);
+
+  const loadCatalog = () => {
+    catalogAbortRef.current?.abort();
+    const controller = new AbortController();
+    catalogAbortRef.current = controller;
+    setCatalogLoading(true);
+    setCatalogError(false);
+    ServiceService.listServices(
+      { status: 'Active' },
+      { signal: controller.signal }
+    )
+      .then(res => {
+        if (controller.signal.aborted) return;
+        setCatalog((res.services || []).filter(s => s.status === 'Active'));
+      })
+      .catch((err: unknown) => {
+        if (!isAbort(err) && !controller.signal.aborted) setCatalogError(true);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setCatalogLoading(false);
+      });
+  };
+
+  useEffect(() => () => catalogAbortRef.current?.abort(), []);
+
+  const openAddService = () => {
+    stopEditing();
+    setNewServiceId(undefined);
+    setAdding(true);
+    if (catalog.length === 0) loadCatalog();
+  };
+
+  const closeAddService = () => {
+    setAdding(false);
+    setNewServiceId(undefined);
+  };
+
+  const submitAddService = async () => {
+    if (!canAddService || !newServiceId || addSubmitting) return;
+    setAddSubmitting(true);
+    try {
+      const res = await AppointmentServiceService.addServiceToOrder({
+        orderId,
+        serviceId: newServiceId,
+      });
+      const nextOrderStatus = res.data?.orderStatus ?? orderStatus;
+      const created = res.data?.appointmentService;
+      // The BE puts the new service right after the order's last one (28/11)
+      const window = created?.scheduledStart
+        ? ` lúc ${created.scheduledStart}${created.scheduledEnd ? ` - ${created.scheduledEnd}` : ''}`
+        : '';
+      toast.success(
+        orderStatus === 'WaitOwner' && nextOrderStatus === 'InProgress'
+          ? `Đã thêm dịch vụ${window}, lịch hẹn chuyển sang Đang thực hiện. Hãy phân công người phụ trách.`
+          : `Đã thêm dịch vụ${window}. Hãy phân công người phụ trách.`
+      );
+      closeAddService();
+      // Open the staff picker on the new service, then let the page reload the
+      // order (its status may have changed)
+      const list = await fetchServices();
+      const added = list?.find(
+        item => item._id === res.data?.appointmentService?._id
+      );
+      if (added && !getAssignStaffBlockReason(added.status, nextOrderStatus))
+        startEditing(added);
+      onUpdated?.();
+    } catch (err: unknown) {
+      const { message, statusCode } = extractApiError(
+        err,
+        'Không thể thêm dịch vụ vào lịch hẹn'
+      );
+      toast.error(message);
+      // The order changed elsewhere (paid, billed, cancelled): show the server state
+      if (statusCode === 404 || statusCode === 409) {
+        closeAddService();
+        fetchServices();
+        onUpdated?.();
+      }
+    } finally {
+      setAddSubmitting(false);
+    }
   };
 
   const submitAssignment = async (
@@ -485,12 +594,6 @@ const AppointmentServicesPanel = ({
               <Text type="warning">Chưa phân công</Text>
             )}
           </span>
-          {item.status === 'Waiting' && typeof item.queueNo === 'number' && (
-            <span>
-              <Text type="secondary">Số thứ tự: </Text>
-              <Text strong>{item.queueNo}</Text>
-            </span>
-          )}
           {item.preferredStaffId && (
             <span>
               <Text type="secondary">Khách mong muốn: </Text>
@@ -606,6 +709,66 @@ const AppointmentServicesPanel = ({
       ) : (
         items.map(renderItem)
       )}
+
+      {canAddService &&
+        !loading &&
+        !error &&
+        (adding ? (
+          <OrderServiceCard>
+            <Text strong>Thêm dịch vụ vào lịch hẹn</Text>
+            <div className="assign-row">
+              <Select
+                autoFocus
+                aria-label="Dịch vụ cần thêm"
+                placeholder="Chọn dịch vụ"
+                showSearch
+                optionFilterProp="label"
+                loading={catalogLoading}
+                disabled={catalogLoading || catalogError || addSubmitting}
+                value={newServiceId}
+                onChange={setNewServiceId}
+                notFoundContent={
+                  catalogLoading
+                    ? 'Đang tải...'
+                    : 'Không có dịch vụ nào đang hoạt động.'
+                }
+                options={catalog.map(service => ({
+                  value: service._id,
+                  label: `${service.name} · ${
+                    serviceCategoryLabels[service.category] || service.category
+                  }`,
+                }))}
+              />
+              <Button
+                type="primary"
+                loading={addSubmitting}
+                disabled={!newServiceId}
+                onClick={submitAddService}
+              >
+                Thêm
+              </Button>
+              <Button onClick={closeAddService} disabled={addSubmitting}>
+                Hủy
+              </Button>
+            </div>
+            {catalogError && (
+              <Text type="danger" style={{ display: 'block', marginTop: 6 }}>
+                Không tải được danh sách dịch vụ.{' '}
+                <Button type="link" size="small" onClick={loadCatalog}>
+                  Thử lại
+                </Button>
+              </Text>
+            )}
+          </OrderServiceCard>
+        ) : (
+          <Button
+            icon={<PlusOutlined />}
+            disabled={Boolean(savingId)}
+            onClick={openAddService}
+          >
+            Thêm dịch vụ
+          </Button>
+        ))}
 
       <MedicalRecordModal
         appointmentServiceId={recordServiceId}

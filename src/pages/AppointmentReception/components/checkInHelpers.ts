@@ -1,10 +1,15 @@
 import type {
   Cage,
+  CageZone,
   CheckInServiceAssignment,
   OnlineAppointmentService,
   OrderCageRef,
 } from '@/types';
-import { canCageHoldPet } from '../../../services/CageService/helpers.ts';
+import {
+  canCageHoldPet,
+  cageZoneLabels,
+  getCageZone,
+} from '../../../services/CageService/helpers.ts';
 import { getAssignStaffBlockReason } from '../../../services/AppointmentServiceService/helpers.ts';
 
 const refId = (value: unknown): string | undefined => {
@@ -20,9 +25,14 @@ export interface CheckInCageChoice {
   cage: Cage;
   /** The cage this order reserved at booking (A1: pre-selected at check-in) */
   reservedForThis: boolean;
+  /** Nội trú (InpatientWard) or Bán trú; a cage without a zone is Bán trú */
+  zone: CageZone;
 }
 
-/** Available cages the pet fits (BR-11), in natural label order */
+/**
+ * Available Bán trú cages the pet fits (BR-11), in natural label order. Nghiệp
+ * vụ: Nội trú comes only with the vet's admission (check-in and "Phân chuồng").
+ */
 export const getCheckInCageChoices = (
   cages: readonly Cage[],
   options: {
@@ -40,6 +50,7 @@ export const getCheckInCageChoices = (
     .map(cage => ({
       cage,
       reservedForThis: cage._id === options.reservedCageId,
+      zone: getCageZone(cage.zone),
     }))
     .sort((a, b) =>
       a.cage.label.localeCompare(b.cage.label, 'vi', { numeric: true })
@@ -49,6 +60,27 @@ export const getCheckInCageChoices = (
 export const getDefaultCheckInCageId = (
   choices: readonly CheckInCageChoice[]
 ): string | undefined => choices.find(c => c.reservedForThis)?.cage._id;
+
+export interface CheckInCageGroup {
+  zone: CageZone;
+  title: string;
+  choices: CheckInCageChoice[];
+}
+
+/** The picker in parts that say the zone (29/11): "Bán trú · n chuồng trống" */
+export const groupCheckInCageChoices = (
+  choices: readonly CheckInCageChoice[]
+): CheckInCageGroup[] =>
+  (['Holding'] as CageZone[])
+    .map(zone => {
+      const inZone = choices.filter(c => c.zone === zone);
+      return {
+        zone,
+        title: `${cageZoneLabels[zone]} · ${inZone.length} chuồng trống`,
+        choices: inZone,
+      };
+    })
+    .filter(group => group.choices.length > 0);
 
 /** Why the reserved cage can't be used any more, for the receptionist */
 export const getReservedCageProblem = (
