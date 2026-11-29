@@ -17,6 +17,7 @@ import AppointmentOrderService, {
   extractApiError,
   getReservedCage,
   isReceptionCageError,
+  isEarlyAppointmentCheckIn,
   readReceptionIntake,
 } from '@/services/AppointmentOrderService';
 import CageAssignmentService from '@/services/CageAssignmentService';
@@ -147,6 +148,8 @@ export const useAppointmentReception = () => {
     useState<StaffAppointment | null>(null);
 
   // Check-In Modal State (Receptionist only)
+  const [earlyCheckInTarget, setEarlyCheckInTarget] =
+    useState<StaffAppointment | null>(null);
   const [checkInOpen, setCheckInOpen] = useState(false);
   const [checkInTarget, setCheckInTarget] = useState<StaffAppointment | null>(
     null
@@ -375,7 +378,21 @@ export const useAppointmentReception = () => {
   // Check-In Actions (Receptionist only)
   const openCheckIn = (appointment: StaffAppointment) => {
     if (!isReceptionist || appointment.derivedStatus !== 'Booked') return;
+    if (isEarlyAppointmentCheckIn(appointment.date)) {
+      setEarlyCheckInTarget(appointment);
+      return;
+    }
+    setEarlyCheckInTarget(null);
     setCheckInTarget(appointment);
+    setCheckInOpen(true);
+  };
+
+  const closeEarlyCheckIn = () => setEarlyCheckInTarget(null);
+  const continueEarlyCheckIn = () => {
+    if (!isReceptionist || earlyCheckInTarget?.derivedStatus !== 'Booked')
+      return;
+    setCheckInTarget(earlyCheckInTarget);
+    setEarlyCheckInTarget(null);
     setCheckInOpen(true);
   };
 
@@ -686,6 +703,9 @@ export const useAppointmentReception = () => {
     openCheckout,
     closeCheckout,
     // Check-In
+    earlyCheckInTarget,
+    closeEarlyCheckIn,
+    continueEarlyCheckIn,
     checkInOpen,
     checkInTarget,
     checkInSubmitting,
