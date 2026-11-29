@@ -164,6 +164,21 @@ export const getVietnamTodayString = (now = new Date()): string => {
   }
 };
 
+/** Compare calendar days in the clinic timezone, not the browser timezone or slot time. */
+export const isEarlyAppointmentCheckIn = (
+  date: string,
+  now = new Date()
+): boolean => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
+  const parsed = new Date(`${date}T00:00:00Z`);
+  if (
+    !Number.isFinite(parsed.getTime()) ||
+    parsed.toISOString().slice(0, 10) !== date
+  )
+    return false;
+  return date > getVietnamTodayString(now);
+};
+
 const OWNER_CANCELLATION_WINDOW_MS = 2 * 60 * 60 * 1000;
 
 // MSG20 (SRS): one text for both cases, less than 2 hours before the visit or

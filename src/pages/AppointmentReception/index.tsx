@@ -13,6 +13,7 @@ import { useAppointmentReception } from './components/useAppointmentReception';
 import AppointmentFilters from './components/AppointmentFilters';
 import AppointmentTable from './components/AppointmentTable';
 import AppointmentDetailModal from './components/AppointmentDetailModal';
+import EarlyCheckInModal from './components/EarlyCheckInModal';
 import CheckInConfirmModal from './components/CheckInConfirmModal';
 import CancelReasonModal from '@/components/appointment/CancelReasonModal';
 import CageAssignmentModal from './components/CageAssignmentModal';
@@ -230,6 +231,12 @@ const AppointmentReceptionPage = () => {
               onClose={state.closeWalkIn}
               onCreated={state.handleWalkInCreated}
               onSubmitFailed={state.refreshAppointmentList}
+            />
+
+            <EarlyCheckInModal
+              appointment={state.earlyCheckInTarget}
+              onContinue={state.continueEarlyCheckIn}
+              onClose={state.closeEarlyCheckIn}
             />
 
             <CheckInConfirmModal
