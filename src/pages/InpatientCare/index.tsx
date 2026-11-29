@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   Alert,
@@ -6,6 +6,8 @@ import {
   Card,
   Checkbox,
   Empty,
+  DatePicker,
+  Input,
   Segmented,
   Space,
   Table,
@@ -15,6 +17,7 @@ import {
 import { extractApiError } from '@/services/AppointmentServiceService';
 import {
   listInpatientRecords,
+  listDischargedRecords,
   type InpatientPage,
   type InpatientRecord,
   type InpatientStatus,
@@ -27,6 +30,15 @@ import {
 import InpatientDetail from './InpatientDetail';
 import PageTitle from '@/components/common/PageTitle';
 
+import type { Dayjs } from 'dayjs';
+import { filterDischargedRecords } from '@/services/InpatientRecordService/dischargeFilters';
+import {
+  dischargePeriodOptions,
+  dischargePeriodRange,
+  type DischargePeriod,
+} from './components/dischargePeriod';
+import { DischargeFilters } from './components/styles';
+
 const { Text } = Typography;
 const limit = 15;
 
@@ -37,6 +49,19 @@ const InpatientCare = () => {
   const [params, setParams] = useSearchParams();
   const recordId = params.get('record');
   const [status, setStatus] = useState<InpatientStatus>('Admitted');
+  const [search, setSearch] = useState('');
+  const [period, setPeriod] = useState<DischargePeriod>('all');
+  const [range, setRange] = useState<[Dayjs | null, Dayjs | null] | null>(null);
+  const [discharged, setDischarged] = useState<InpatientRecord[]>([]);
+  const filtered = useMemo(
+    () =>
+      filterDischargedRecords(discharged, {
+        search,
+        from: range?.[0]?.format('YYYY-MM-DD'),
+        to: range?.[1]?.format('YYYY-MM-DD'),
+      }),
+    [discharged, search, range]
+  );
   const [mine, setMine] = useState(false);
   const [page, setPage] = useState(1);
   const [result, setResult] = useState<InpatientPage<InpatientRecord>>();
@@ -45,25 +70,36 @@ const InpatientCare = () => {
   const [version, setVersion] = useState(0);
   const reload = () => setVersion(value => value + 1);
 
+  const requestPage = status === 'Admitted' ? page : 1;
   useEffect(() => {
     const abort = new AbortController();
     setLoading(true);
     setError(undefined);
-    listInpatientRecords(
-      { status, mine: mine || undefined, page, limit },
-      abort.signal
-    )
-      .then(data => {
-        if (abort.signal.aborted) return;
-        if (data.totalPages < page && page > 1) {
-          setPage(Math.max(1, data.totalPages));
-        } else {
-          setResult(data);
-        }
-      })
+    setDischarged([]);
+    const request =
+      status === 'Discharged'
+        ? listDischargedRecords(mine, abort.signal).then(items => {
+            if (!abort.signal.aborted) {
+              setDischarged(items);
+              setPage(1);
+            }
+          })
+        : listInpatientRecords(
+            { status, mine: mine || undefined, page: requestPage, limit },
+            abort.signal
+          ).then(data => {
+            if (abort.signal.aborted) return;
+            if (data.totalPages < requestPage && requestPage > 1) {
+              setPage(Math.max(1, data.totalPages));
+            } else {
+              setResult(data);
+            }
+          });
+    request
       .catch(failure => {
         if (!abort.signal.aborted) {
           setResult(undefined);
+          setDischarged([]);
           setError(
             extractApiError(failure, 'Không tải được danh sách nội trú').message
           );
@@ -73,7 +109,7 @@ const InpatientCare = () => {
         if (!abort.signal.aborted) setLoading(false);
       });
     return () => abort.abort();
-  }, [status, mine, page, version]);
+  }, [status, mine, requestPage, version]);
 
   const openRecord = (id: string | null) => {
     if (id) setParams({ record: id });
@@ -116,6 +152,53 @@ const InpatientCare = () => {
             Chỉ ca tôi phụ trách
           </Checkbox>
         </Space>
+        {status === 'Discharged' && (
+          <DischargeFilters>
+            <Text strong>Ngày xuất viện</Text>
+            <Segmented<DischargePeriod>
+              aria-label="Khoảng thời gian xuất viện"
+              options={dischargePeriodOptions}
+              value={period}
+              onChange={value => {
+                setPeriod(value);
+                setRange(dischargePeriodRange(value));
+                setPage(1);
+              }}
+            />
+            <DatePicker.RangePicker
+              aria-label="Ngày xuất viện từ ngày đến ngày"
+              placeholder={['Từ ngày', 'Đến ngày']}
+              format="DD/MM/YYYY"
+              value={range}
+              onChange={value => {
+                setRange(value);
+                setPeriod(value ? 'custom' : 'all');
+                setPage(1);
+              }}
+            />
+            <Input
+              aria-label="Tìm hồ sơ đã xuất viện"
+              placeholder="Thú cưng, mã lịch hẹn, chuồng, bác sĩ"
+              allowClear
+              value={search}
+              onChange={event => {
+                setSearch(event.target.value);
+                setPage(1);
+              }}
+            />
+            <Button
+              onClick={() => {
+                setSearch('');
+                setRange(null);
+                setPeriod('all');
+                setMine(false);
+                setPage(1);
+              }}
+            >
+              Xóa bộ lọc
+            </Button>
+          </DischargeFilters>
+        )}
         {error ? (
           <Alert
             type="error"
@@ -132,7 +215,11 @@ const InpatientCare = () => {
             scroll={{ x: 1000 }}
             rowKey="_id"
             loading={loading}
-            dataSource={result?.items || []}
+            dataSource={
+              status === 'Discharged'
+                ? filtered.slice((page - 1) * limit, page * limit)
+                : result?.items || []
+            }
             locale={{
               emptyText: (
                 <Empty
@@ -140,15 +227,17 @@ const InpatientCare = () => {
                   description={
                     status === 'Admitted'
                       ? 'Không có thú cưng đang nội trú'
-                      : 'Không có hồ sơ đã xuất viện'
+                      : 'Không có hồ sơ đã xuất viện phù hợp với bộ lọc'
                   }
                 />
               ),
             }}
             pagination={{
               current: page,
-              total: result?.total || 0,
+              total:
+                status === 'Discharged' ? filtered.length : result?.total || 0,
               pageSize: limit,
+              showTotal: total => `${total} hồ sơ`,
               showSizeChanger: false,
               onChange: setPage,
             }}
