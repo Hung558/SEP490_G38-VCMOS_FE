@@ -50,6 +50,7 @@ import PetTimelineService, {
 
 import InvoicePdfButton from '@/components/invoice/InvoicePdfButton';
 import { INVOICE_METHOD_LABELS } from '@/services/InvoiceService';
+import { formatInpatientLogTime } from '@/services/InpatientRecordService/helpers';
 import TimelineStats from './TimelineStats';
 import PetAiAssessments from './PetAiAssessments';
 
@@ -409,6 +410,9 @@ const InpatientLogs = ({ logs }: { logs: PetTimelineInpatientLog[] }) => (
     {logs.map(log => (
       <div className="timeline-nested" key={log._id}>
         <Text strong>{formatTimelineDate(log.date)}</Text>
+        <Text type="secondary" style={{ display: 'block' }}>
+          Ghi lúc: {formatInpatientLogTime(log.createdAt)}
+        </Text>
         {log.recordedBy && (
           <Text type="secondary"> · {refName(log.recordedBy)}</Text>
         )}

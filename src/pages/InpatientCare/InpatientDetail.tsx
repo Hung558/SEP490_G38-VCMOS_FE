@@ -28,6 +28,7 @@ import {
 import {
   clinicDate,
   formatClinicTime,
+  formatInpatientLogTime,
 } from '@/services/InpatientRecordService/helpers';
 
 const { Paragraph, Text, Title } = Typography;
@@ -360,6 +361,9 @@ const InpatientDetail = ({ recordId, onClose, onChanged }: Props) => {
                       title={log.date.split('-').reverse().join('/')}
                       description={
                         <>
+                          <Text type="secondary" style={{ display: 'block' }}>
+                            Ghi lúc: {formatInpatientLogTime(log.createdAt)}
+                          </Text>
                           <Text type="secondary">
                             Người ghi: {label(log.recordedById, 'fullName')}
                           </Text>

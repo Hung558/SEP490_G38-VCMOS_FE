@@ -24,6 +24,28 @@ export const formatClinicTime = (value?: string | null): string => {
   }).format(new Date(value));
 };
 
+/** Actual server creation time, distinct from a log's user-selected calendar date. */
+export const formatInpatientLogTime = (value?: string | null): string => {
+  // Never invent midnight for date-only/legacy values or use the browser timezone.
+  if (
+    !value ||
+    !/T\d{2}:\d{2}.*(?:Z|[+-]\d{2}:\d{2})$/i.test(value) ||
+    !Number.isFinite(Date.parse(value))
+  )
+    return 'Chưa có thời gian ghi';
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: clinicTimeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(new Date(value));
+  const part = (type: string) => parts.find(item => item.type === type)?.value;
+  return `${part('hour')}:${part('minute')} ${part('day')}/${part('month')}/${part('year')} (giờ Việt Nam)`;
+};
+
 export const canAdmitFromExam = (
   serviceStatus: string | undefined,
   orderStatus: string | undefined
