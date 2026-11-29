@@ -424,6 +424,25 @@ test('canSubmitAssignment needs a person other than the one already assigned', (
     orderServices.canSubmitAssignment(waiting, 'Done', VET_2),
     false
   );
+  // 28/11: a Booked service of a checked-in order is in nobody's queue (added
+  // after check-in, or left Booked when the order was Chờ chủ đón): saving the
+  // same person puts it in their queue
+  for (const orderStatus of ['CheckedIn', 'InProgress', 'WaitOwner'])
+    assert.equal(
+      orderServices.canSubmitAssignment(
+        { status: 'Booked', assignedStaffId: { _id: VET } },
+        orderStatus,
+        VET
+      ),
+      true
+    );
+});
+
+test('isPetAtClinicOrder: checked in and not paid yet', () => {
+  for (const status of ['CheckedIn', 'InProgress', 'WaitOwner'])
+    assert.equal(orderServices.isPetAtClinicOrder(status), true);
+  for (const status of ['Booked', 'Done', 'Cancelled', 'Overdue', undefined])
+    assert.equal(orderServices.isPetAtClinicOrder(status), false);
 });
 
 test('getStaffRefId and getServiceRefCategory read populated and raw refs', () => {

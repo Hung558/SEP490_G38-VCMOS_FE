@@ -1,6 +1,7 @@
 import { Button, Space, Table, Tag, Tooltip, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
+  BellOutlined,
   CheckCircleOutlined,
   EyeOutlined,
   BuildOutlined,
@@ -18,8 +19,14 @@ import {
   getOrderStatusText,
 } from '@/services/AppointmentOrderService';
 import { getAssignmentCageLabel } from '@/services/CageAssignmentService';
+import { getAppointmentServiceName } from '@/services/AppointmentServiceService';
 import { ActionsWrapper } from './styles';
-import { getReceptionNextAction } from './receptionToday';
+import {
+  getReceptionNextAction,
+  getServicesNotQueued,
+  INPATIENT_STAY_HINT,
+} from './receptionToday';
+import { INPATIENT_STAY_LABEL } from '@/services/PetTimelineService';
 
 const { Text } = Typography;
 
@@ -46,6 +53,8 @@ interface AppointmentTableProps {
   onCancelAppointment?: (appointment: StaffAppointment) => void;
   /** Bill a Wait Owner order (Receptionist) or open the bill of a Done one */
   onCheckout?: (appointment: StaffAppointment) => void;
+  /** 29/11: orders whose pet the vet admitted and has not discharged yet */
+  admittedOrderIds?: ReadonlySet<string>;
 }
 
 const AppointmentTable = ({
@@ -63,6 +72,7 @@ const AppointmentTable = ({
   onViewCage,
   onCancelAppointment,
   onCheckout,
+  admittedOrderIds = new Set<string>(),
 }: AppointmentTableProps) => {
   const getActiveCage = (record: StaffAppointment) =>
     isReceptionist ? activeCageByOrderId.get(record._id) : undefined;
@@ -138,12 +148,19 @@ const AppointmentTable = ({
       key: 'derivedStatus',
       width: 155,
       render: (status: string, record: StaffAppointment) => {
-        const tag = (
-          <Tag color={getAppointmentStatusColor(status)}>
-            {getOrderStatusText(record)}
-          </Tag>
-        );
         const activeCage = getActiveCage(record);
+        // 29/11: an admitted pet stays WaitOwner on the BE (inpatientStays.ts)
+        const admitted = admittedOrderIds.has(record._id);
+        const tag =
+          admitted && status === 'WaitOwner' ? (
+            <Tooltip title="Bác sĩ đã cho nhập viện. Lập hóa đơn sau khi bác sĩ cho xuất viện.">
+              <Tag color="geekblue">{INPATIENT_STAY_LABEL}</Tag>
+            </Tooltip>
+          ) : (
+            <Tag color={getAppointmentStatusColor(status)}>
+              {getOrderStatusText(record)}
+            </Tag>
+          );
         // Nghiệp vụ 4.5: the BE frees the cage when a service starts; between
         // services and after the last one the receptionist puts the pet back
         const needsCage =
@@ -159,6 +176,12 @@ const AppointmentTable = ({
               </Tooltip>
             ) : (
               tag
+            )}
+            {/* A service still running keeps its own label: say the stay too */}
+            {admitted && status !== 'WaitOwner' && (
+              <Tag color="geekblue" style={{ width: 'fit-content' }}>
+                {INPATIENT_STAY_LABEL}
+              </Tag>
             )}
             {activeCage && (
               <Tooltip
@@ -200,10 +223,16 @@ const AppointmentTable = ({
         const activeCage = getActiveCage(record);
         const canAssignCage =
           isReceptionist && !activeCage && CAGE_ASSIGNABLE_STATUSES.has(status);
+        // The BE refuses the bill of an admitted pet until discharge
+        const inpatientStay =
+          status === 'WaitOwner' && admittedOrderIds.has(record._id);
         const canCheckout =
-          Boolean(onCheckout) && nextAction?.kind === 'checkout';
+          Boolean(onCheckout) &&
+          nextAction?.kind === 'checkout' &&
+          !inpatientStay;
         // Admin reads the bills too (GET /invoices is Receptionist and Admin)
         const canViewInvoice = Boolean(onCheckout) && status === 'Done';
+        const notQueued = isReceptionist ? getServicesNotQueued(record) : [];
 
         return (
           <Space direction="vertical" size={4}>
@@ -274,9 +303,22 @@ const AppointmentTable = ({
                 </Button>
               )}
             </ActionsWrapper>
-            {(nextAction?.kind === 'detail' ||
-              nextAction?.kind === 'checkout') && (
-              <Text type="secondary">{nextAction.hint}</Text>
+            {notQueued.length > 0 ? (
+              <Text strong style={{ color: '#ad4e00' }} role="status">
+                <BellOutlined /> Có {notQueued.length} dịch vụ chưa vào hàng
+                đợi:{' '}
+                {notQueued
+                  .map(service => getAppointmentServiceName(service.serviceId))
+                  .join(', ')}
+                . Bấm Chi tiết để phân công.
+              </Text>
+            ) : (
+              (nextAction?.kind === 'detail' ||
+                nextAction?.kind === 'checkout') && (
+                <Text type="secondary">
+                  {inpatientStay ? INPATIENT_STAY_HINT : nextAction.hint}
+                </Text>
+              )
             )}
           </Space>
         );

@@ -2,9 +2,13 @@ import { useEffect, useState } from 'react';
 import { Alert, Checkbox, Form, Modal, Select, Space, Typography } from 'antd';
 import { BuildOutlined } from '@ant-design/icons';
 import type { Cage, StaffAppointment } from '@/types';
-import CageService, { canCageHoldPet } from '@/services/CageService';
+import CageService from '@/services/CageService';
 import PetService from '@/services/PetService';
 import { getAppointmentPetName } from '@/services/AppointmentOrderService';
+import {
+  getCheckInCageChoices,
+  groupCheckInCageChoices,
+} from './checkInHelpers';
 
 const { Text } = Typography;
 
@@ -21,8 +25,10 @@ const petIdOf = (pet: StaffAppointment['petId']) =>
 
 /**
  * "Phân chuồng" shortcut on an appointment row: place this order's pet into an
- * Available holding cage that fits its weight (BR-11). Moving and releasing are on
- * the cage board.
+ * Available cage that fits its weight (BR-11). 29/11 (user): after an exam the
+ * receptionist picks Bán trú for a pet waiting for its next service or its owner,
+ * Nội trú for a pet the vet admitted; the list says which is which. Moving and
+ * releasing are on the cage board.
  */
 const CageAssignmentModal = ({
   open,
@@ -77,11 +83,15 @@ const CageAssignmentModal = ({
 
   if (!targetAppointment) return null;
 
-  // BR-11: holding cages of the right kind (isolation only for a pet that needs it,
-  // standard otherwise) whose size holds the pet. POST /cage-assignments checks neither.
-  const fitting = cages.filter(c =>
-    canCageHoldPet(c, petWeight, requiresIsolation)
-  );
+  // BR-11: Bán trú cages of the right kind (isolation only for a pet that needs
+  // it, standard otherwise) whose size holds the pet. POST /cage-assignments
+  // checks neither. 29/11: Nội trú comes only with the vet's admission, which
+  // also gives the stay its vet; the receptionist cannot create inpatient records.
+  const fitting = getCheckInCageChoices(cages, {
+    petWeight,
+    requiresIsolation,
+  });
+  const groups = groupCheckInCageChoices(fitting);
 
   const handleOk = async () => {
     try {
@@ -170,13 +180,20 @@ const CageAssignmentModal = ({
           label={
             requiresIsolation
               ? 'Chuồng cách ly trống phù hợp'
-              : 'Chuồng thường trống phù hợp'
+              : 'Chuồng trống phù hợp'
           }
           rules={[{ required: true, message: 'Vui lòng chọn chuồng' }]}
           extra={
-            petWeight === undefined && !loading
-              ? 'Chưa có cân nặng của thú cưng, hãy tự kiểm tra cỡ chuồng.'
-              : undefined
+            <>
+              Bán trú: bé chờ dịch vụ tiếp theo hoặc chờ chủ đón. Bé cần nằm
+              viện thì bác sĩ bấm “Nhập viện nội trú” ở trang khám, bé tự vào
+              chuồng nội trú.
+              {petWeight === undefined && !loading && (
+                <div>
+                  Chưa có cân nặng của thú cưng, hãy tự kiểm tra cỡ chuồng.
+                </div>
+              )}
+            </>
           }
         >
           <Select
@@ -187,9 +204,13 @@ const CageAssignmentModal = ({
             }
             loading={loading}
             disabled={loading || fitting.length === 0}
-            options={fitting.map(c => ({
-              label: `${c.label} - Cỡ ${c.size}${c.isIsolated ? ' [Cách ly]' : ''}`,
-              value: c._id,
+            options={groups.map(group => ({
+              label: group.title,
+              title: group.title,
+              options: group.choices.map(({ cage: c }) => ({
+                label: `${c.label} - Cỡ ${c.size}${c.isIsolated ? ' [Cách ly]' : ''}`,
+                value: c._id,
+              })),
             }))}
           />
         </Form.Item>
@@ -197,7 +218,7 @@ const CageAssignmentModal = ({
         {!loading && !loadError && fitting.length === 0 && (
           <Alert
             message="Không có chuồng trống phù hợp"
-            description={`Không còn chuồng ${requiresIsolation ? 'cách ly' : 'thường'} trống đủ cỡ cho thú cưng này. Giải phóng chuồng ở Sơ đồ chuồng trước.`}
+            description={`Không còn chuồng ${requiresIsolation ? 'cách ly' : 'thường'} trống đủ cỡ (bán trú) cho thú cưng này. Giải phóng chuồng ở Sơ đồ chuồng trước.`}
             type="warning"
             showIcon
           />

@@ -834,8 +834,26 @@ export const getAssignStaffBlockReason = (
 };
 
 /**
+ * Thú cưng đang ở phòng khám (đã check-in, chưa thanh toán xong). Lễ tân thêm
+ * được dịch vụ cho đơn ở các trạng thái này (POST /appointment-services, 28/11);
+ * BE cũng đưa dịch vụ được phân công vào hàng đợi, kể cả khi đơn Chờ chủ đón.
+ */
+export const PET_AT_CLINIC_ORDER_STATUSES = [
+  'CheckedIn',
+  'InProgress',
+  'WaitOwner',
+] as const;
+
+export const isPetAtClinicOrder = (orderStatus?: string): boolean =>
+  PET_AT_CLINIC_ORDER_STATUSES.includes(
+    orderStatus as (typeof PET_AT_CLINIC_ORDER_STATUSES)[number]
+  );
+
+/**
  * Có nên gửi phân công không: phải chọn một người khác người đang phụ trách
- * (gửi lại đúng người cũ chỉ làm BE cấp số thứ tự mới, đẩy dịch vụ xuống cuối hàng)
+ * (gửi lại đúng người cũ chỉ làm BE cấp số thứ tự mới, đẩy dịch vụ xuống cuối hàng).
+ * Riêng dịch vụ còn "Đã đặt" của đơn đã check-in thì chưa nằm trong hàng đợi nào,
+ * nên lưu lại đúng người cũ để đưa dịch vụ vào hàng đợi của họ.
  */
 export const canSubmitAssignment = (
   service: { status?: string; assignedStaffId?: unknown },
@@ -844,6 +862,8 @@ export const canSubmitAssignment = (
 ): boolean => {
   if (!selectedStaffId) return false;
   if (getAssignStaffBlockReason(service.status, orderStatus)) return false;
+  if (service.status === 'Booked' && isPetAtClinicOrder(orderStatus))
+    return true;
   return selectedStaffId !== getStaffRefId(service.assignedStaffId);
 };
 

@@ -117,13 +117,35 @@ test('buildCageCreatePayload whitelists only documented fields', () => {
     isIsolated: true,
     status: 'Occupied',
   });
+  // 29/11: a new cage is Bán trú (Holding) unless the admin turns on Nội trú
   assert.deepEqual(payload, {
     label: 'C-03',
     size: 'XL',
+    zone: 'Holding',
     isIsolated: true,
     status: 'Occupied',
   });
-  assert.equal(Object.keys(payload).length, 4);
+  assert.equal(Object.keys(payload).length, 5);
+  assert.equal(
+    helpers.buildCageCreatePayload({
+      label: 'N-01',
+      size: 'L',
+      zone: 'InpatientWard',
+    }).zone,
+    'InpatientWard'
+  );
+  assert.equal(
+    helpers.buildCageCreatePayload({ label: 'N-01', size: 'L', zone: 'Ward' })
+      .zone,
+    'Holding'
+  );
+});
+
+test('zone labels: only Nội trú and Bán trú; anything not Nội trú is Bán trú', () => {
+  assert.equal(helpers.getCageZoneLabel('InpatientWard'), 'Nội trú');
+  assert.equal(helpers.getCageZoneLabel('Holding'), 'Bán trú');
+  for (const zone of [undefined, null, '', 'Ward'])
+    assert.equal(helpers.getCageZoneLabel(zone), 'Bán trú');
 });
 
 test('buildCageUpdatePayload includes only provided fields with trimmed label', () => {
@@ -142,6 +164,11 @@ test('buildCageUpdatePayload includes only provided fields with trimmed label', 
     status: 'Available',
   });
   assert.deepEqual(multi, { size: 'S', status: 'Available' });
+
+  assert.deepEqual(helpers.buildCageUpdatePayload({ zone: 'InpatientWard' }), {
+    zone: 'InpatientWard',
+  });
+  assert.deepEqual(helpers.buildCageUpdatePayload({ zone: 'Ward' }), {});
 });
 
 test('buildCageQuery serializes boolean to string and strips empty filters', () => {

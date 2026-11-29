@@ -21,6 +21,7 @@ import CustomerLookupPanel from './components/CustomerLookupPanel';
 import WalkInModal from './components/WalkInModal';
 import ClinicScheduleTab from './components/ClinicScheduleTab';
 import ReceptionTodayOverview from './components/ReceptionTodayOverview';
+import { useActiveInpatientOrders } from '@/hooks/useActiveInpatientOrders';
 import CheckoutModal from '@/components/invoice/CheckoutModal';
 import PageTitle from '@/components/common/PageTitle';
 
@@ -28,6 +29,8 @@ const { Text } = Typography;
 
 const AppointmentReceptionPage = () => {
   const state = useAppointmentReception();
+  // 29/11: "Đang nội trú" from the pets' inpatient records (timeline)
+  const admittedOrderIds = useActiveInpatientOrders(state.appointments);
   const navigate = useNavigate();
 
   const appointmentContent = (
@@ -100,6 +103,7 @@ const AppointmentReceptionPage = () => {
       )}
 
       <AppointmentTable
+        admittedOrderIds={admittedOrderIds}
         activeCageByOrderId={state.activeCageByOrderId}
         appointments={state.appointments}
         total={state.total}
@@ -204,6 +208,10 @@ const AppointmentReceptionPage = () => {
           onUpdated={state.refreshAppointmentList}
           onCancelAppointment={state.openCancel}
           serviceRefreshTrigger={state.serviceRefreshTrigger}
+          admitted={
+            Boolean(state.selectedAppointment) &&
+            admittedOrderIds.has(state.selectedAppointment?._id ?? '')
+          }
         />
 
         <CheckoutModal

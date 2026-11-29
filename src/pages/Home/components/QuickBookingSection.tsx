@@ -27,6 +27,11 @@ import { useIsLogin } from '@/contexts/routerProvider/isLoginContext';
 import { useAuth } from '@/contexts/routerProvider/authContext';
 import { STORAGE, storage } from '@/lib/storage';
 import PetService from '@/services/PetService';
+import AppointmentOrderService, {
+  buildSameDayBookingMessage,
+  findSameDayBooking,
+  isSameDayBookingConflict,
+} from '@/services/AppointmentOrderService';
 import ServiceService, { formatServicePrice } from '@/services/ServiceService';
 import type { Service } from '@/services/ServiceService';
 import AppointmentServiceService, {
@@ -832,6 +837,32 @@ const QuickBookingSection: React.FC<QuickBookingSectionProps> = ({
         }));
         setServerError(message);
         toast.error(message);
+      } else if (isSameDayBookingConflict(statusCode, message)) {
+        // 29/11: say which pet and which booking block the day
+        const bookedPetId = selectedPetId;
+        const petName = pets.find(pet => pet._id === bookedPetId)?.name;
+        let existing: OnlineAppointment | undefined;
+        try {
+          const sameDay = await AppointmentOrderService.listMyOnlineBookings({
+            from: dateStr,
+            to: dateStr,
+            limit: 50,
+          });
+          existing = findSameDayBooking(
+            sameDay.data || [],
+            bookedPetId,
+            dateStr
+          );
+        } catch {
+          // Keep the message without the booking code
+        }
+        const text = buildSameDayBookingMessage({
+          petName,
+          date: dateStr,
+          existing,
+        });
+        setServerError(text);
+        toast.error(text);
       } else if (statusCode === 409) {
         setServerError(
           message || 'Thú cưng này đã có lịch trong ngày đã chọn.'

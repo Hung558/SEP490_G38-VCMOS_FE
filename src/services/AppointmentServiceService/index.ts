@@ -22,6 +22,8 @@ import type {
   CreateCombinedOnlineBookingPayload,
   CreateCombinedOnlineBookingResponse,
   ListOrderServicesResponse,
+  AddOrderServicePayload,
+  AddOrderServiceResponse,
   AssignStaffResponse,
   AppointmentServiceStatus,
   ListMyQueueResponse,
@@ -70,6 +72,22 @@ const listOrderServices = (
   api.get(apiOrderServices, {
     params: { orderId: orderId.trim() },
     signal: options?.signal,
+  });
+
+/**
+ * Lễ tân thêm một dịch vụ vào lịch hẹn của thú cưng đang ở phòng khám (28/11).
+ * Dịch vụ mới ở Booked, chưa có người phụ trách; đơn Chờ chủ đón quay lại Đang thực hiện
+ * POST /api/appointment-services
+ */
+const addServiceToOrder = (
+  data: AddOrderServicePayload
+): Promise<AddOrderServiceResponse> =>
+  api.post(apiOrderServices, {
+    orderId: data.orderId.trim(),
+    serviceId: data.serviceId.trim(),
+    ...(typeof data.isEmergency === 'boolean'
+      ? { isEmergency: data.isEmergency }
+      : {}),
   });
 
 /**
@@ -139,6 +157,7 @@ const AppointmentServiceService = {
   createOnlineBooking,
   createOnlineAppointmentService,
   listOrderServices,
+  addServiceToOrder,
   assignStaff,
   listMyQueue,
   cancelAppointmentService,

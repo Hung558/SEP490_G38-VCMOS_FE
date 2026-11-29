@@ -1,12 +1,17 @@
 // Pure helpers of the cage status board (SCR-19). Relative imports only, so
 // node:test can load this file directly.
-import type { Cage } from '../../../types/api/cage.api.ts';
+import type { Cage, CageZone } from '../../../types/api/cage.api.ts';
 import type { CageAssignment } from '../../../types/api/cage-assignment.api.ts';
 import type {
   AppointmentStatus,
   StaffAppointment,
 } from '../../../types/api/appointment.api.ts';
-import { canCageHoldPet } from '../../../services/CageService/helpers.ts';
+import {
+  CAGE_ZONES,
+  canCageHoldPet,
+  cageZoneLabels,
+  getCageZone,
+} from '../../../services/CageService/helpers.ts';
 
 /** SRS SCR-19: the board refreshes within 5 seconds of any change */
 export const CAGE_BOARD_REFRESH_MS = 5000;
@@ -36,6 +41,27 @@ export const sortCagesForBoard = (cages: readonly Cage[]): Cage[] =>
 export const summarizeCages = (cages: readonly Cage[]) => {
   const available = cages.filter(c => c.status === 'Available').length;
   return { total: cages.length, available, occupied: cages.length - available };
+};
+
+export interface CageBoardSection {
+  key: CageZone;
+  title: string;
+  cages: Cage[];
+}
+
+/**
+ * 29/11: the board in two parts, Nội trú then Bán trú, each in board order. A
+ * cage not marked Nội trú (an older one without a zone included) is Bán trú.
+ */
+export const groupCagesByZone = (
+  cages: readonly Cage[]
+): CageBoardSection[] => {
+  const sorted = sortCagesForBoard(cages);
+  return CAGE_ZONES.map(zone => ({
+    key: zone,
+    title: cageZoneLabels[zone],
+    cages: sorted.filter(cage => getCageZone(cage.zone) === zone),
+  }));
 };
 
 /**
@@ -146,16 +172,14 @@ const usage = (cages: Cage[]) => ({
   total: cages.length,
 });
 
-/** Counts over every cage for the page header (24/11). A cage without a zone is in the holding area (BE default) */
+/** Counts over every cage for the page header (24/11). A cage not marked Nội trú is Bán trú */
 export const summarizeCageList = (cages: Cage[]): CageListSummary => {
   const { used, total } = usage(cages);
   return {
     total,
     available: total - used,
     occupied: used,
-    holding: usage(
-      cages.filter(cage => (cage.zone ?? 'Holding') === 'Holding')
-    ),
+    holding: usage(cages.filter(cage => getCageZone(cage.zone) === 'Holding')),
     inpatient: usage(cages.filter(cage => cage.zone === 'InpatientWard')),
     isolated: usage(cages.filter(cage => cage.isIsolated)),
   };

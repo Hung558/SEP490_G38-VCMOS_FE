@@ -523,3 +523,52 @@ export const extractApiError = (
 
   return { message, fieldErrors, status, statusCode: status };
 };
+
+/**
+ * 29/11: the BE allows one booking per pet per day (a Cancelled one does not
+ * count) and its 409 names neither the pet nor the booking. After "Đặt thêm lịch
+ * khác" the form may be on another pet than the owner thinks, so say both.
+ */
+export const isSameDayBookingConflict = (
+  statusCode?: number,
+  message?: string
+): boolean =>
+  statusCode === 409 && (message || '').includes('đã có lịch hẹn trong ngày');
+
+/** The owner's booking that blocks this pet on this day (online list only) */
+export const findSameDayBooking = <
+  T extends { petId?: unknown; date?: string; derivedStatus?: string },
+>(
+  orders: readonly T[],
+  petId: string,
+  date: string
+): T | undefined =>
+  orders.find(order => {
+    const ref = order.petId;
+    const id =
+      typeof ref === 'string'
+        ? ref
+        : ref && typeof ref === 'object' && '_id' in ref
+          ? String((ref as { _id?: unknown })._id)
+          : undefined;
+    return (
+      id === petId && order.date === date && order.derivedStatus !== 'Cancelled'
+    );
+  });
+
+export const buildSameDayBookingMessage = ({
+  petName,
+  date,
+  existing,
+}: {
+  petName?: string;
+  date: string;
+  existing?: { code?: string; derivedStatus?: string };
+}): string => {
+  const [y, m, d] = date.split('-');
+  const day = y && m && d ? `${d}/${m}/${y}` : date;
+  const who = petName?.trim() ? `Bé ${petName.trim()}` : 'Thú cưng này';
+  // 29/11 (user): short, the pet + the day + the booking, then what to do
+  const code = existing?.code ? ` (${existing.code})` : '';
+  return `Trùng lịch: ${who} đã có lịch hẹn ngày ${day}${code}. Vui lòng chọn ngày khác.`;
+};

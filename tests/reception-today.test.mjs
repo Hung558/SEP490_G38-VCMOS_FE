@@ -4,6 +4,7 @@ import {
   getReceptionNextAction,
   getReceptionTodayCountQuery,
   getSelectedReceptionTodayGroup,
+  getServicesNotQueued,
   readReceptionTodayCount,
   RECEPTION_TODAY_GROUPS,
 } from '../src/pages/AppointmentReception/components/receptionToday.ts';
@@ -117,4 +118,37 @@ test('next action preserves Check-in and uses Detail with status-specific guidan
   });
   for (const status of ['Done', 'Cancelled', 'Overdue'])
     assert.equal(getReceptionNextAction(status), undefined);
+});
+
+test('not queued = Booked services of an order whose pet is at the clinic', () => {
+  // 28/11: the receptionist adds services in Chi tiết; check-in already moved
+  // every assigned service to Waiting, so a Booked one is in nobody's queue
+  const svc = (status, assignedStaffId = null) => ({
+    _id: status,
+    serviceId: { _id: 's1', name: 'Tẩy giun' },
+    status,
+    assignedStaffId,
+  });
+  const added = svc('Booked');
+  const legacy = { ...svc('Booked', 'vet1'), _id: 'legacy' };
+  const all = [
+    svc('Done', 'vet1'),
+    svc('Cancelled'),
+    svc('Waiting', 'vet1'),
+    svc('InProgress', 'vet1'),
+    added,
+    legacy,
+  ];
+  for (const derivedStatus of ['CheckedIn', 'InProgress', 'WaitOwner'])
+    assert.deepEqual(getServicesNotQueued({ derivedStatus, services: all }), [
+      added,
+      legacy,
+    ]);
+  // Before check-in every service is Booked on purpose; closed orders are done
+  for (const derivedStatus of ['Booked', 'Done', 'Cancelled', 'Overdue'])
+    assert.deepEqual(
+      getServicesNotQueued({ derivedStatus, services: all }),
+      []
+    );
+  assert.deepEqual(getServicesNotQueued({ derivedStatus: 'CheckedIn' }), []);
 });

@@ -12,6 +12,7 @@ import {
 } from '@/services/AppointmentOrderService';
 import AppointmentServicesPanel from './AppointmentServicesPanel';
 import { isReceptionIntakeEnabled } from './receptionIntakeFeature';
+import { INPATIENT_STAY_LABEL } from '@/services/PetTimelineService';
 
 const { Text } = Typography;
 
@@ -24,6 +25,8 @@ interface AppointmentDetailModalProps {
   onUpdated?: () => void;
   onCancelAppointment?: (appointment: StaffAppointment) => void;
   serviceRefreshTrigger?: number;
+  /** The vet admitted the pet for this order and has not discharged it yet */
+  admitted?: boolean;
 }
 
 const AppointmentDetailModal = ({
@@ -34,6 +37,7 @@ const AppointmentDetailModal = ({
   onUpdated,
   onCancelAppointment,
   serviceRefreshTrigger,
+  admitted = false,
 }: AppointmentDetailModalProps) => {
   if (!appointment) return null;
   const intake = readReceptionIntake(appointment.intake);
@@ -75,9 +79,13 @@ const AppointmentDetailModal = ({
         )}
 
         <Descriptions.Item label="Trạng thái">
-          <Tag color={getAppointmentStatusColor(appointment.derivedStatus)}>
-            {getOrderStatusText(appointment)}
-          </Tag>
+          {/* 29/11: a pet in a Nội trú cage; WaitOwner would read "Chờ chủ đón" */}
+          {!(admitted && appointment.derivedStatus === 'WaitOwner') && (
+            <Tag color={getAppointmentStatusColor(appointment.derivedStatus)}>
+              {getOrderStatusText(appointment)}
+            </Tag>
+          )}
+          {admitted && <Tag color="geekblue">{INPATIENT_STAY_LABEL}</Tag>}
         </Descriptions.Item>
 
         <Descriptions.Item label="Hình thức">
