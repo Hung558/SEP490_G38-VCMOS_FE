@@ -4,6 +4,7 @@ import {
   canAdmitFromExam,
   canUseInpatientCage,
   clinicDate,
+  formatInpatientLogTime,
 } from '../src/services/InpatientRecordService/helpers.ts';
 
 test('admission does not compete with automatic release on a pending service', () => {
@@ -93,4 +94,43 @@ test('admission explains weight rejection but keeps equal, unlimited and isolate
     /Chưa có chuồng trống/
   );
   assert.equal(getInpatientCageAvailability([cage], 7).emptyMessage, undefined);
+});
+
+test('inpatient logs show each creation time to the minute in Vietnam', () => {
+  assert.equal(
+    formatInpatientLogTime('2026-11-29T15:53:48Z'),
+    '22:53 29/11/2026 (giờ Việt Nam)'
+  );
+  assert.equal(
+    formatInpatientLogTime('2026-11-29T15:58:01Z'),
+    '22:58 29/11/2026 (giờ Việt Nam)'
+  );
+  assert.equal(
+    formatInpatientLogTime('2026-11-29T22:53:48+07:00'),
+    '22:53 29/11/2026 (giờ Việt Nam)'
+  );
+});
+
+test('inpatient log creation time correctly crosses Vietnam midnight and year end', () => {
+  assert.equal(
+    formatInpatientLogTime('2026-11-29T17:00:00Z'),
+    '00:00 30/11/2026 (giờ Việt Nam)'
+  );
+  assert.equal(
+    formatInpatientLogTime('2026-12-31T17:10:00Z'),
+    '00:10 01/01/2027 (giờ Việt Nam)'
+  );
+});
+
+test('legacy inpatient logs do not invent a clock time from date-only or missing timestamps', () => {
+  for (const value of [
+    undefined,
+    null,
+    '',
+    'not a date',
+    '2026-11-29',
+    '2026-11-29T22:53:00',
+  ]) {
+    assert.equal(formatInpatientLogTime(value), 'Chưa có thời gian ghi');
+  }
 });

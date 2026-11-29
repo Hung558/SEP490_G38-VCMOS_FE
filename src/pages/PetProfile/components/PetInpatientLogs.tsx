@@ -10,6 +10,7 @@ import {
   Typography,
 } from 'antd';
 import { ReadOutlined } from '@ant-design/icons';
+import { formatInpatientLogTime } from '@/services/InpatientRecordService/helpers';
 import {
   listMyPetDailyLogs,
   type OwnerInpatientLog,
@@ -41,6 +42,9 @@ const InpatientLogEntry = ({ log }: { log: OwnerInpatientLog }) => {
     <div className="inpatient-log-entry">
       <Text strong>
         <time dateTime={log.date}>{`${day}/${month}/${year}`}</time>
+      </Text>
+      <Text type="secondary" style={{ display: 'block' }}>
+        Ghi lúc: {formatInpatientLogTime(log.createdAt)}
       </Text>
       <Text type="secondary">
         Bác sĩ ghi nhận: {author || 'Chưa có thông tin'}
