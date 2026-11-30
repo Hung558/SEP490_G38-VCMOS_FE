@@ -336,7 +336,7 @@ test('getAssignableStaff keeps active staff of the needed role only', () => {
     ['VET001']
   );
   assert.deepEqual(staff.getAssignableStaff(null, 'Groomer'), []);
-  assert.equal(staff.formatStaffOption(list[0]), 'BS An (VET001)');
+  assert.equal(staff.formatStaffOption(list[0]), 'BS An');
 });
 
 test('staff assignment is blocked once the appointment or the service is closed', () => {
@@ -461,4 +461,19 @@ test('getStaffRefId and getServiceRefCategory read populated and raw refs', () =
     'Grooming'
   );
   assert.equal(orderServices.getServiceRefCategory(SVC_SPA), undefined);
+});
+
+test('clinical staff choices show names without account codes', () => {
+  assert.equal(
+    staff.formatStaffOption({ fullName: 'Nguyễn Minh Anh', code: 'VET-123' }),
+    'Nguyễn Minh Anh'
+  );
+  assert.equal(
+    staff.formatStaffOption({ fullName: 'Trần Mai', code: 'GRM-123' }),
+    'Trần Mai'
+  );
+  assert.equal(
+    staff.formatStaffOption({ fullName: 'Nguyễn Minh Anh' }),
+    'Nguyễn Minh Anh'
+  );
 });

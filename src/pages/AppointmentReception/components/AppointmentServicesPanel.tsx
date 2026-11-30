@@ -61,6 +61,13 @@ import { getRoleLabel } from '@/constants/roles';
 import { OrderServiceCard } from './styles';
 import { isReceptionSpecialtyRoutingEnabled } from './receptionIntakeFeature';
 
+import BookingServiceGroupFilter from '@/components/booking/BookingServiceGroupFilter';
+import {
+  BOOKING_SERVICE_GROUP_EMPTY_MESSAGE,
+  filterBookingServices,
+  type BookingServiceGroup,
+} from '@/components/booking/serviceGroups';
+
 const { Text } = Typography;
 
 // SRS MSG23
@@ -131,9 +138,13 @@ const AppointmentServicesPanel = ({
   // 28/11: the receptionist adds a service to the order (owners no longer can)
   const [adding, setAdding] = useState(false);
   const [catalog, setCatalog] = useState<CatalogService[]>([]);
+  const [serviceGroup, setServiceGroup] =
+    useState<BookingServiceGroup>('medical');
+  const visibleServices = filterBookingServices(catalog, serviceGroup);
   const [catalogLoading, setCatalogLoading] = useState(false);
   const [catalogError, setCatalogError] = useState(false);
   const [newServiceId, setNewServiceId] = useState<string>();
+  const newService = catalog.find(service => service._id === newServiceId);
   const [addSubmitting, setAddSubmitting] = useState(false);
   const catalogAbortRef = useRef<AbortController | null>(null);
 
@@ -295,6 +306,7 @@ const AppointmentServicesPanel = ({
   const openAddService = () => {
     stopEditing();
     setNewServiceId(undefined);
+    setServiceGroup('medical');
     setAdding(true);
     if (catalog.length === 0) loadCatalog();
   };
@@ -305,7 +317,15 @@ const AppointmentServicesPanel = ({
   };
 
   const submitAddService = async () => {
-    if (!canAddService || !newServiceId || addSubmitting) return;
+    if (
+      !canAddService ||
+      !newServiceId ||
+      newService?.status !== 'Active' ||
+      catalogLoading ||
+      catalogError ||
+      addSubmitting
+    )
+      return;
     setAddSubmitting(true);
     try {
       const res = await AppointmentServiceService.addServiceToOrder({
@@ -716,6 +736,13 @@ const AppointmentServicesPanel = ({
         (adding ? (
           <OrderServiceCard>
             <Text strong>Thêm dịch vụ vào lịch hẹn</Text>
+            <div style={{ marginTop: 12 }}>
+              <BookingServiceGroupFilter
+                value={serviceGroup}
+                onChange={setServiceGroup}
+                disabled={addSubmitting}
+              />
+            </div>
             <div className="assign-row">
               <Select
                 autoFocus
@@ -730,9 +757,14 @@ const AppointmentServicesPanel = ({
                 notFoundContent={
                   catalogLoading
                     ? 'Đang tải...'
-                    : 'Không có dịch vụ nào đang hoạt động.'
+                    : BOOKING_SERVICE_GROUP_EMPTY_MESSAGE
                 }
-                options={catalog.map(service => ({
+                labelRender={({ label }) =>
+                  newService
+                    ? `${newService.name} · ${serviceCategoryLabels[newService.category]}`
+                    : label
+                }
+                options={visibleServices.map(service => ({
                   value: service._id,
                   label: `${service.name} · ${
                     serviceCategoryLabels[service.category] || service.category
@@ -742,7 +774,11 @@ const AppointmentServicesPanel = ({
               <Button
                 type="primary"
                 loading={addSubmitting}
-                disabled={!newServiceId}
+                disabled={
+                  catalogLoading ||
+                  catalogError ||
+                  newService?.status !== 'Active'
+                }
                 onClick={submitAddService}
               >
                 Thêm

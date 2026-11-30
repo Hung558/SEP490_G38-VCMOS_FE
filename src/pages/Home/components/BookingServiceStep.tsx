@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import styled from 'styled-components';
 import {
   Select,
@@ -27,6 +27,14 @@ import {
   filterActiveServices,
   getBookingServiceDuration,
 } from '@/services/AppointmentServiceService';
+
+import BookingServiceGroupFilter from '@/components/booking/BookingServiceGroupFilter';
+import {
+  BOOKING_SERVICE_GROUP_EMPTY_MESSAGE,
+  filterBookingServices,
+  updateBookingServiceSelection,
+  type BookingServiceGroup,
+} from '@/components/booking/serviceGroups';
 
 const { Text } = Typography;
 
@@ -183,6 +191,10 @@ const BookingServiceStep: React.FC<BookingServiceStepProps> = ({
   onChange,
   errorText,
 }) => {
+  const [serviceGroup, setServiceGroup] =
+    useState<BookingServiceGroup>('medical');
+  const visibleServices = filterBookingServices(services, serviceGroup);
+
   // Client-side filtering: Ensure only services with status === 'Active' are available for selection
   const activeServices = useMemo(
     () => filterActiveServices(services),
@@ -195,20 +207,7 @@ const BookingServiceStep: React.FC<BookingServiceStepProps> = ({
   );
 
   const handleSelectChange = (newIds: string[]) => {
-    // Only allow IDs belonging to active services (defense against stale or injected IDs)
-    const activeIds = new Set(activeServices.map(s => s._id));
-    const validNewIds = newIds.filter(id => activeIds.has(id));
-
-    // Preserve existing settings (such as isEmergency) for services already selected
-    const updated: SelectedBookingService[] = validNewIds.map((id, index) => {
-      const existing = selectedServices.find(s => s.serviceId === id);
-      return {
-        serviceId: id,
-        sequenceNo: index + 1,
-        isEmergency: existing?.isEmergency || false,
-      };
-    });
-    onChange(updated);
+    onChange(updateBookingServiceSelection(selectedServices, newIds, services));
   };
 
   const handleToggleEmergency = (serviceId: string, checked: boolean) => {
@@ -270,6 +269,10 @@ const BookingServiceStep: React.FC<BookingServiceStepProps> = ({
         />
       ) : (
         <>
+          <BookingServiceGroupFilter
+            value={serviceGroup}
+            onChange={setServiceGroup}
+          />
           <Select
             mode="multiple"
             size="large"
@@ -279,7 +282,14 @@ const BookingServiceStep: React.FC<BookingServiceStepProps> = ({
             onChange={handleSelectChange}
             status={errorText ? 'error' : undefined}
             optionFilterProp="label"
-            options={activeServices.map(s => ({
+            notFoundContent={BOOKING_SERVICE_GROUP_EMPTY_MESSAGE}
+            labelRender={({ value, label }) => {
+              const service = serviceMap.get(String(value));
+              return service
+                ? `${service.name} · ${serviceCategoryLabels[service.category]} (${formatServicePrice(service.basePrice)})`
+                : label;
+            }}
+            options={visibleServices.map(s => ({
               value: s._id,
               label: `${s.name} · ${serviceCategoryLabels[s.category] || s.category} (${formatServicePrice(s.basePrice)})`,
             }))}

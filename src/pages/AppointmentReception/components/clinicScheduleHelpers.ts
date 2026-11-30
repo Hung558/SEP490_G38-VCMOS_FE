@@ -181,9 +181,7 @@ export const buildScheduleRows = (
   for (const member of staff) {
     rows.set(member._id, {
       key: member._id,
-      name: member.code
-        ? `${member.fullName} (${member.code})`
-        : member.fullName,
+      name: member.fullName,
       role: member.role,
       onShift: true,
       blocks: [],

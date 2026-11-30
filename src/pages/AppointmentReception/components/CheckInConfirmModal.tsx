@@ -524,9 +524,6 @@ const CheckInForm = ({
         </Form.Item>
       ))}
 
-      <Divider orientation="left" plain style={{ margin: '4px 0 12px' }}>
-        Chuồng
-      </Divider>
       <Form.Item
         name="requiresIsolation"
         valuePropName="checked"

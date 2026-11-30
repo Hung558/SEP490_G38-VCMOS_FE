@@ -41,6 +41,13 @@ import {
 } from '@/services/AppointmentOrderService';
 import type { OnlineAppointment, Pet, OnlineAppointmentService } from '@/types';
 
+import BookingServiceGroupFilter from '@/components/booking/BookingServiceGroupFilter';
+import {
+  BOOKING_SERVICE_GROUP_EMPTY_MESSAGE,
+  filterBookingServices,
+  type BookingServiceGroup,
+} from '@/components/booking/serviceGroups';
+
 const { Text } = Typography;
 
 export interface AddAppointmentServiceModalProps {
@@ -142,6 +149,9 @@ const AddAppointmentServiceModal: React.FC<AddAppointmentServiceModalProps> = ({
   onSuccess,
 }) => {
   const [services, setServices] = useState<Service[]>([]);
+  const [serviceGroup, setServiceGroup] =
+    useState<BookingServiceGroup>('medical');
+  const visibleServices = filterBookingServices(services, serviceGroup);
   const [loadingServices, setLoadingServices] = useState(false);
   const [servicesError, setServicesError] = useState<string | null>(null);
 
@@ -200,6 +210,7 @@ const AddAppointmentServiceModal: React.FC<AddAppointmentServiceModalProps> = ({
   useEffect(() => {
     if (open && appointment) {
       setSelectedServiceId(undefined);
+      setServiceGroup('medical');
       setIsEmergency(false);
       setSequenceNo(null);
       setSubmitError(null);
@@ -236,6 +247,11 @@ const AddAppointmentServiceModal: React.FC<AddAppointmentServiceModalProps> = ({
       const firstError = Object.values(validation.errors)[0];
       setSubmitError(firstError || 'Thông tin dịch vụ chưa hợp lệ.');
       toast.error(firstError || 'Thông tin dịch vụ chưa hợp lệ.');
+      return;
+    }
+
+    if (selectedService?.status !== 'Active') {
+      setSubmitError('Dịch vụ không còn hoạt động. Vui lòng chọn lại.');
       return;
     }
 
@@ -311,7 +327,7 @@ const AddAppointmentServiceModal: React.FC<AddAppointmentServiceModalProps> = ({
             submitting ||
             loadingServices ||
             !!servicesError ||
-            !selectedServiceId ||
+            selectedService?.status !== 'Active' ||
             services.length === 0
           }
           style={{ background: '#0d9488', borderColor: '#0d9488' }}
@@ -409,6 +425,11 @@ const AddAppointmentServiceModal: React.FC<AddAppointmentServiceModalProps> = ({
           />
         ) : (
           <Form layout="vertical">
+            <BookingServiceGroupFilter
+              value={serviceGroup}
+              onChange={setServiceGroup}
+              disabled={submitting}
+            />
             <Form.Item
               label={
                 <span style={{ fontWeight: 600 }}>
@@ -430,7 +451,13 @@ const AddAppointmentServiceModal: React.FC<AddAppointmentServiceModalProps> = ({
                     .toLowerCase()
                     .includes(input.toLowerCase())
                 }
-                options={services.map(s => ({
+                notFoundContent={BOOKING_SERVICE_GROUP_EMPTY_MESSAGE}
+                labelRender={({ label }) =>
+                  selectedService
+                    ? `${selectedService.name} (${formatServicePrice(selectedService.basePrice)})`
+                    : label
+                }
+                options={visibleServices.map(s => ({
                   value: s._id,
                   label: `${s.name} (${formatServicePrice(s.basePrice)})`,
                 }))}

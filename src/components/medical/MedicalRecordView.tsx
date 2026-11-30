@@ -51,18 +51,6 @@ const RecordBox = styled.div`
     margin-bottom: 4px;
   }
 
-  .soap-letter {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 20px;
-    height: 20px;
-    border-radius: 4px;
-    background: #0d9488;
-    color: #fff;
-    font-size: 11px;
-  }
-
   .soap-text {
     white-space: pre-wrap;
     word-break: break-word;
@@ -120,10 +108,7 @@ const MedicalRecordView = ({
       <div className="soap-grid">
         {SOAP_FIELDS.map(field => (
           <div className="soap-item" key={field.key}>
-            <div className="soap-label">
-              <span className="soap-letter">{field.letter}</span>
-              {field.label}
-            </div>
+            <div className="soap-label">{field.label}</div>
             <div className="soap-text">
               {record[field.key] || <Text type="secondary">Chưa ghi</Text>}
             </div>

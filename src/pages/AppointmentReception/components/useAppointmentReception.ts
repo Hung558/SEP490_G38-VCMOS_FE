@@ -24,7 +24,7 @@ import CageAssignmentService from '@/services/CageAssignmentService';
 import { useActiveCageAssignments } from './useActiveCageAssignments';
 import { useCageAvailability } from './useCageAvailability';
 import { matchesActiveCageAssignment } from './activeCageAssignments';
-import { getSelectedReceptionTodayGroup } from './receptionToday';
+import { getSelectedReceptionGroup } from './receptionToday';
 import type { ReceptionTodayGroup } from './receptionToday';
 import { useReceptionToday } from './useReceptionToday';
 
@@ -61,15 +61,31 @@ export const useAppointmentReception = () => {
   };
   // Bumped after every change the shared calendar (SCR-17) shows
   const [scheduleRevision, setScheduleRevision] = useState(0);
-  // "Lịch hẹn hôm nay" counters: the receptionist's, and since 24/11 the Admin's
-  // too (read only, the same figures on top of the list)
+  // Receptionists and Admins share counters for the current filter scope.
   const showsToday = isReceptionist || isAdmin;
   const cageAvailability = useCageAvailability(
     showsToday,
     activeTab === 'appointments',
     scheduleRevision
   );
-  const today = useReceptionToday(showsToday, activeTab === 'appointments');
+  const [filterStatus, setFilterStatus] = useState<AppointmentStatus>();
+  const [filterIsOnline, setFilterIsOnline] = useState<boolean>();
+  const [filterCode, setFilterCode] = useState<string>();
+  // Undefined uses the role default; {} explicitly removes the date filter.
+  const [dateFilter, setDateFilter] = useState<{
+    from?: string;
+    to?: string;
+  }>();
+  const today = useReceptionToday(showsToday, activeTab === 'appointments', {
+    dateFilter,
+    defaultToday: isReceptionist,
+    code: filterCode,
+    isOnline: filterIsOnline,
+  });
+  const defaultDate = isReceptionist ? today.date : undefined;
+  const filterFrom = today.from;
+  const filterTo = today.to;
+  const selectedTodayGroup = getSelectedReceptionGroup(filterStatus);
   const refreshToday = today.refresh;
 
   const {
@@ -111,28 +127,6 @@ export const useAppointmentReception = () => {
   const [loading, setLoading] = useState(false);
   const [listError, setListError] = useState<string | null>(null);
   const [listRevision, setListRevision] = useState(0);
-
-  // Appointment Filters
-  const [filterStatus, setFilterStatus] = useState<
-    AppointmentStatus | undefined
-  >();
-  const [filterIsOnline, setFilterIsOnline] = useState<boolean | undefined>();
-  const [filterCode, setFilterCode] = useState<string | undefined>();
-  // Undefined means use the role's default; an empty object explicitly clears the date.
-  const [dateFilter, setDateFilter] = useState<{
-    from?: string;
-    to?: string;
-  }>();
-  const defaultDate = isReceptionist ? today.date : undefined;
-  const filterFrom = dateFilter ? dateFilter.from : defaultDate;
-  const filterTo = dateFilter ? dateFilter.to : defaultDate;
-  const selectedTodayGroup = getSelectedReceptionTodayGroup(today.date, {
-    from: filterFrom,
-    to: filterTo,
-    status: filterStatus,
-    code: filterCode,
-    isOnline: filterIsOnline,
-  });
 
   const hasFilters = Boolean(
     filterStatus ||
@@ -307,11 +301,6 @@ export const useAppointmentReception = () => {
   }, [fetchActiveCages, refreshToday]);
 
   // Filter actions
-  const handleFilterStatus = (status?: AppointmentStatus) => {
-    setFilterStatus(status);
-    setPage(1);
-  };
-
   const handleFilterIsOnline = (isOnline?: boolean) => {
     setFilterIsOnline(isOnline);
     setPage(1);
@@ -338,14 +327,6 @@ export const useAppointmentReception = () => {
   const selectTodayGroup = (status: ReceptionTodayGroup['status']) => {
     if (!showsToday) return;
     setFilterStatus(status);
-    setFilterIsOnline(undefined);
-    setFilterCode(undefined);
-    // Every counter is for appointments dated today. The receptionist's default
-    // date is today (undefined falls back to it); the Admin's default is every
-    // date, so today is set explicitly
-    setDateFilter(
-      isReceptionist ? undefined : { from: today.date, to: today.date }
-    );
     setPage(1);
   };
 
@@ -679,7 +660,6 @@ export const useAppointmentReception = () => {
     filterCode,
     filterFrom,
     filterTo,
-    handleFilterStatus,
     handleFilterIsOnline,
     handleFilterCode,
     handleFilterDateRange,

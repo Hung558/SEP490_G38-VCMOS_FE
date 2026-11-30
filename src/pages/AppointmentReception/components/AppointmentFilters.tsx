@@ -6,17 +6,11 @@ import {
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import type { Dayjs } from 'dayjs';
-import {
-  APPOINTMENT_STATUSES,
-  APPOINTMENT_STATUS_LABELS,
-} from '@/services/AppointmentOrderService';
-import type { AppointmentStatus } from '@/types';
 import { FilterCard } from './styles';
 
 const { RangePicker } = DatePicker;
 
 interface AppointmentFiltersProps {
-  status?: AppointmentStatus;
   isOnline?: boolean;
   code?: string;
   singleDate: boolean;
@@ -24,7 +18,6 @@ interface AppointmentFiltersProps {
   to?: string;
   loading: boolean;
   hasFilters: boolean;
-  onStatusChange: (status?: AppointmentStatus) => void;
   onIsOnlineChange: (isOnline?: boolean) => void;
   onCodeChange: (code?: string) => void;
   onDateRangeChange: (from?: string, to?: string) => void;
@@ -33,7 +26,6 @@ interface AppointmentFiltersProps {
 }
 
 const AppointmentFilters = ({
-  status,
   isOnline,
   code,
   singleDate,
@@ -41,7 +33,6 @@ const AppointmentFilters = ({
   to,
   loading,
   hasFilters,
-  onStatusChange,
   onIsOnlineChange,
   onCodeChange,
   onDateRangeChange,
@@ -66,19 +57,6 @@ const AppointmentFilters = ({
             value={code}
             onChange={e => onCodeChange(e.target.value)}
             style={{ width: 220 }}
-          />
-
-          <Select
-            aria-label="Trạng thái"
-            placeholder="Trạng thái"
-            allowClear
-            value={status}
-            onChange={onStatusChange}
-            style={{ width: 170 }}
-            options={APPOINTMENT_STATUSES.map(s => ({
-              label: APPOINTMENT_STATUS_LABELS[s],
-              value: s,
-            }))}
           />
 
           <Select

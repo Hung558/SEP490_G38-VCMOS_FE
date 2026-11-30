@@ -73,7 +73,7 @@ export const STAFF_ROLE_CONTENT: Record<string, { screens: StaffScreen[] }> = {
         path: ROUTER.STAFF_QUEUE,
       },
       // A SOAP record is opened from a case in the queue
-      { code: 'SCR-23', name: 'Bệnh án SOAP', path: ROUTER.STAFF_QUEUE },
+      { code: 'SCR-23', name: 'Bệnh án', path: ROUTER.STAFF_QUEUE },
       {
         code: 'SCR-24',
         name: 'Chỉ định và kết quả cận lâm sàng',
