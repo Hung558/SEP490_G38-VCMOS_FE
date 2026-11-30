@@ -207,11 +207,17 @@ const AppointmentTable = ({
                 </Tag>
               </Tooltip>
             )}
-            {record.checkedInAt && (
+            {status === 'Done' ? (
+              <Text type="secondary" style={{ fontSize: 12 }}>
+                {record.endedAt && dayjs(record.endedAt).isValid()
+                  ? `Check-out ${dayjs(record.endedAt).format('HH:mm DD/MM')}`
+                  : 'Chưa ghi giờ check-out'}
+              </Text>
+            ) : record.checkedInAt ? (
               <Text type="secondary" style={{ fontSize: 12 }}>
                 Check-in {dayjs(record.checkedInAt).format('HH:mm DD/MM')}
               </Text>
-            )}
+            ) : null}
           </Space>
         );
       },

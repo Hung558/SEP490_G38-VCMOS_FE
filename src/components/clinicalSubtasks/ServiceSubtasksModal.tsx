@@ -205,26 +205,52 @@ const CreateSubtaskForm = ({
             }
           />
         </Form.Item>
-        <Form.Item label="Phòng tiếp nhận">
-          <Typography.Text
-            type={
-              metadata && (target.ambiguous || noRoom) ? 'warning' : undefined
-            }
+        <Form.Item>
+          <div
+            aria-live="polite"
+            style={{
+              display: 'grid',
+              gap: 4,
+              padding: '10px 12px',
+              border: '1px solid #99f6e4',
+              borderRadius: 8,
+              background: '#f0fdfa',
+              overflowWrap: 'anywhere',
+            }}
           >
-            {!metadata
-              ? error
-                ? 'Chưa tải được phòng tiếp nhận'
-                : 'Đang tải phòng tiếp nhận…'
-              : !taskType?.trim()
-                ? 'Chọn dịch vụ hoặc nhập loại yêu cầu để xem phòng gợi ý.'
-                : target.ambiguous
-                  ? 'Có nhiều dịch vụ cùng tên. Hãy chọn dịch vụ theo danh mục hoặc mã.'
-                  : noRoom
-                    ? 'Chưa có phòng chăm sóc và làm đẹp đang hoạt động.'
-                    : target.room
-                      ? displayRoomName(target.room.name)
-                      : roomTypeLabels[target.roomType]}
-          </Typography.Text>
+            <Typography.Text strong style={{ color: '#115e59' }}>
+              Phòng tiếp nhận
+            </Typography.Text>
+            {metadata && taskType?.trim() && !target.ambiguous && !noRoom ? (
+              <Space wrap size={6}>
+                <Typography.Text
+                  strong
+                  style={{ fontSize: 16, color: '#134e4a' }}
+                >
+                  {target.room
+                    ? displayRoomName(target.room.name)
+                    : roomTypeLabels[target.roomType]}
+                </Typography.Text>
+                {target.room?.code && (
+                  <Tag color="cyan">{target.room.code}</Tag>
+                )}
+              </Space>
+            ) : (
+              <Typography.Text
+                type={target.ambiguous || noRoom ? 'warning' : undefined}
+              >
+                {!metadata
+                  ? error
+                    ? 'Chưa tải được phòng tiếp nhận'
+                    : 'Đang tải phòng tiếp nhận…'
+                  : !taskType?.trim()
+                    ? 'Chọn dịch vụ hoặc nhập loại yêu cầu để xem phòng gợi ý.'
+                    : target.ambiguous
+                      ? 'Có nhiều dịch vụ cùng tên. Hãy chọn dịch vụ theo danh mục hoặc mã.'
+                      : 'Chưa có phòng chăm sóc và làm đẹp đang hoạt động.'}
+              </Typography.Text>
+            )}
+          </div>
         </Form.Item>
         <Form.Item
           name="instructions"
