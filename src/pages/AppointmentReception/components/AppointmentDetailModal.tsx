@@ -150,6 +150,14 @@ const AppointmentDetailModal = ({
           )}
         </Descriptions.Item>
 
+        {appointment.derivedStatus === 'Done' && appointment.endedAt && (
+          <Descriptions.Item label="Thời gian hoàn tất" span={2}>
+            <Text style={{ color: '#52c41a' }}>
+              {dayjs(appointment.endedAt).format('HH:mm:ss DD/MM/YYYY')}
+            </Text>
+          </Descriptions.Item>
+        )}
+
         {appointment.derivedStatus === 'Cancelled' && (
           <Descriptions.Item label="Thông tin hủy lịch" span={2}>
             <div>

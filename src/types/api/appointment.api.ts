@@ -37,6 +37,8 @@ export interface OnlineAppointment extends AppointmentOrderExtras {
   note?: string | null;
   isOnline: boolean;
   checkedInAt?: string | null;
+  /** Thời điểm đơn chuyển sang Done (BE 30/11); null với các đơn hoàn thành trước đó */
+  endedAt?: string | null;
   derivedStatus: AppointmentStatus;
   cancelReason?: string | null;
   cancelledAt?: string | null;

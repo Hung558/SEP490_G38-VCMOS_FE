@@ -578,6 +578,12 @@ const AppointmentDetailModal: React.FC<AppointmentDetailModalProps> = ({
                 )}
               </Descriptions.Item>
 
+              {appointment.derivedStatus === 'Done' && appointment.endedAt && (
+                <Descriptions.Item label="Thời gian hoàn tất">
+                  {dayjs(appointment.endedAt).format('HH:mm DD/MM/YYYY')}
+                </Descriptions.Item>
+              )}
+
               <Descriptions.Item label="Thời gian đặt lịch">
                 {dayjs(appointment.createdAt).format('HH:mm DD/MM/YYYY')}
               </Descriptions.Item>

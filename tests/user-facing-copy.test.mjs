@@ -120,3 +120,17 @@ test('staff profile uses the descriptive medical record screen title', () => {
   assert.match(source, /name: 'Bệnh án'/);
   assert.doesNotMatch(source, /name: 'Bệnh án SOAP'/);
 });
+
+test('appointment detail modals show completion time only for Done orders with endedAt', () => {
+  for (const path of [
+    '../src/pages/AppointmentReception/components/AppointmentDetailModal.tsx',
+    '../src/pages/Dashboard/components/AppointmentDetailModal.tsx',
+  ]) {
+    const source = readFileSync(new URL(path, import.meta.url), 'utf8');
+    assert.match(
+      source,
+      /appointment\.derivedStatus === 'Done' && appointment\.endedAt/
+    );
+    assert.match(source, /label="Thời gian hoàn tất"/);
+  }
+});
