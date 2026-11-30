@@ -143,6 +143,38 @@ const cageLocation = (cage: CageLayoutCage) =>
     .filter(Boolean)
     .join(' · ');
 
+const QueueTabLabel = ({
+  label,
+  count,
+  loading,
+  error,
+  color,
+}: {
+  label: string;
+  count: number;
+  loading: boolean;
+  error?: string;
+  color: 'gold' | 'cyan';
+}) => (
+  <Space size={6}>
+    {label}
+    <Tag
+      color={color}
+      style={{ marginInlineEnd: 0 }}
+      aria-live="polite"
+      aria-label={
+        error
+          ? 'Chưa tải được số phiếu'
+          : loading
+            ? 'Đang tải số phiếu'
+            : `${count} phiếu`
+      }
+    >
+      {loading || error ? '—' : count}
+    </Tag>
+  </Space>
+);
+
 const AssignedSubtasks = ({ userId }: { userId?: string }) => {
   const [tab, setTab] = useState('room');
   const [search, setSearch] = useState('');
@@ -248,6 +280,7 @@ const AssignedSubtasks = ({ userId }: { userId?: string }) => {
   const waiting = tab === 'room';
   const list = waiting ? room : mine;
   const keyword = normalizeSearch(search);
+  const workingTickets = mine.items.filter(task => task.status !== 'Completed');
   const tickets = waiting
     ? room.items.filter(task => {
         const pet = populated(populated(getTaskOrder(task))?.petId);
@@ -255,7 +288,7 @@ const AssignedSubtasks = ({ userId }: { userId?: string }) => {
           normalizeSearch(value).includes(keyword)
         );
       })
-    : mine.items.filter(task => task.status !== 'Completed');
+    : workingTickets;
 
   const tabContent = (
     <Space direction="vertical" size="middle" style={{ width: '100%' }}>
@@ -455,12 +488,28 @@ const AssignedSubtasks = ({ userId }: { userId?: string }) => {
         items={[
           {
             key: 'room',
-            label: 'Hàng đợi phòng (Chờ nhận)',
+            label: (
+              <QueueTabLabel
+                label="Chờ nhận"
+                count={room.items.length}
+                loading={room.loading}
+                error={room.error}
+                color="gold"
+              />
+            ),
             children: waiting ? tabContent : undefined,
           },
           {
             key: 'mine',
-            label: 'Phiếu của tôi (Đang làm)',
+            label: (
+              <QueueTabLabel
+                label="Đã nhận"
+                count={workingTickets.length}
+                loading={mine.loading}
+                error={mine.error}
+                color="cyan"
+              />
+            ),
             children: waiting ? undefined : tabContent,
           },
         ]}
