@@ -1,3 +1,4 @@
+import { OVERDUE_DESCRIPTION } from '@/services/AppointmentOrderService';
 import { Alert, Button, Typography } from 'antd';
 import dayjs from 'dayjs';
 import styled from 'styled-components';
@@ -181,7 +182,11 @@ const ReceptionTodayOverview = ({
             <MetricButton
               key={group.key}
               aria-label={`${group.label}: ${counts ? counts[group.key] : error ? 'chưa tải được' : 'đang tải'}`}
-              title={`Lọc ${group.label.toLocaleLowerCase('vi')}`}
+              title={
+                group.status === 'Overdue'
+                  ? OVERDUE_DESCRIPTION
+                  : `Lọc ${group.label.toLocaleLowerCase('vi')}`
+              }
               aria-pressed={selected === group.key}
               onClick={() => onSelect(group.status)}
             >

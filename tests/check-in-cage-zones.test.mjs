@@ -28,7 +28,7 @@ const cages = [
   cage('B-ISO', { zone: 'Holding', isIsolated: true }),
 ];
 
-test('receptionist cages: only Bán trú, one "Bán trú" part, the reserved one pre-selected', () => {
+test('receptionist cages: only the holding area, the reserved cage is pre-selected', () => {
   const choices = getCheckInCageChoices(cages, {
     reservedCageId: 'c-OLD',
     petWeight: 4,
@@ -44,7 +44,7 @@ test('receptionist cages: only Bán trú, one "Bán trú" part, the reserved one
   assert.equal(getDefaultCheckInCageId(choices), 'c-OLD');
   assert.deepEqual(
     groupCheckInCageChoices(choices).map(g => [g.title, g.choices.length]),
-    [['Bán trú · 2 chuồng trống', 2]]
+    [['Khu Chuồng chờ · 2 chuồng trống', 2]]
   );
   assert.deepEqual(
     getCheckInCageChoices(cages, { petWeight: 4, requiresIsolation: true }).map(

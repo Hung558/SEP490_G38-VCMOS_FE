@@ -530,7 +530,6 @@ const ExamRecordCase = ({
       {subtasksOpen && canOpenSubtasks && (
         <ServiceSubtasksModal
           serviceId={appointmentServiceId}
-          workTime={item.scheduledStart || order?.slotStart}
           requesterId={user?._id}
           canCreate={
             examAction === 'continue' &&

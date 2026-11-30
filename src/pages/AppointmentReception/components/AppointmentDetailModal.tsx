@@ -7,6 +7,7 @@ import {
   getAppointmentOwnerPhone,
   getAppointmentPetName,
   getAppointmentStatusColor,
+  OVERDUE_DESCRIPTION,
   getOrderStatusText,
 } from '@/services/AppointmentOrderService';
 import AppointmentServicesPanel from './AppointmentServicesPanel';
@@ -100,7 +101,14 @@ const AppointmentDetailModal = ({
         <Descriptions.Item label="Trạng thái">
           {/* 29/11: a pet in a Nội trú cage; WaitOwner would read "Chờ chủ đón" */}
           {!(admitted && appointment.derivedStatus === 'WaitOwner') && (
-            <Tag color={getAppointmentStatusColor(appointment.derivedStatus)}>
+            <Tag
+              color={getAppointmentStatusColor(appointment.derivedStatus)}
+              title={
+                appointment.derivedStatus === 'Overdue'
+                  ? OVERDUE_DESCRIPTION
+                  : undefined
+              }
+            >
               {getOrderStatusText(appointment)}
             </Tag>
           )}

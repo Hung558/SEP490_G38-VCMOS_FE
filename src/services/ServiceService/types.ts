@@ -21,6 +21,7 @@ export interface Service {
   status: ServiceStatus;
   /** Unset on older services: the BE then decides by category */
   requiredRole?: ServiceStaffRole | null;
+  defaultRoomId?: string | null;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -39,12 +40,14 @@ export interface ServiceWritePayload {
   description?: string;
   status?: ServiceStatus;
   requiredRole?: ServiceStaffRole;
+  defaultRoomId?: string | null;
 }
 
 export interface ServiceFieldErrors {
   name?: string;
   category?: string;
   requiredRole?: string;
+  defaultRoomId?: string;
   defaultDuration?: string;
   basePrice?: string;
   description?: string;

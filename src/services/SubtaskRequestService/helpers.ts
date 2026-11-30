@@ -2,6 +2,7 @@ import type {
   CreateSubtask,
   SubtaskRequest,
   SubtaskResult,
+  SubtaskRoom,
   SubtaskStatus,
 } from './types';
 import type { ClinicalStaffRole } from '../../types/api/staff.api';
@@ -55,22 +56,47 @@ export const resolveSubtaskTarget = (
     name: string;
     category?: string;
     requiredRole?: string | null;
-  }[]
-): { role?: ClinicalStaffRole; serviceId?: string } => {
+  }[],
+  selectedServiceId?: string
+): { role?: ClinicalStaffRole; serviceId?: string; ambiguous?: true } => {
   const name = taskType?.trim();
   if (!name) return {};
-  const service = services.find(s => sameName(s.name, name));
+  const matches = services.filter(s => sameName(s.name, name));
+  const service =
+    matches.find(s => s._id === selectedServiceId) ??
+    (matches.length === 1 ? matches[0] : undefined);
   if (service)
     return { role: getServiceStaffRole(service), serviceId: service._id };
+  if (matches.length > 1) return { ambiguous: true };
   const common = SUBTASK_TASK_TYPES.find(type => sameName(type, name));
   return common ? { role: SUBTASK_TASK_TYPE_ROLES[common] } : {};
 };
 
-/** Chỉ người đúng vai trò; chưa biết vai trò thì hiện cả bác sĩ và groomer */
-export const filterSubtaskPerformers = <T extends { role?: string }>(
-  staff: readonly T[],
-  role?: ClinicalStaffRole
-): T[] => (role ? staff.filter(s => s.role === role) : [...staff]);
+export const suggestSubtaskRoom = (
+  target: { role?: ClinicalStaffRole },
+  service: { category?: string; defaultRoomId?: string | null } | undefined,
+  activeRooms: readonly SubtaskRoom[]
+) => {
+  const role = target.role ?? 'Veterinarian';
+  const defaultRoom = activeRooms.find(
+    room => room._id === service?.defaultRoomId
+  );
+  const roomType: SubtaskRoom['roomType'] =
+    role === 'Groomer' || service?.category === 'Grooming'
+      ? 'Grooming'
+      : 'Paraclinical';
+  const needsRoom = !service && role === 'Groomer';
+  const room =
+    defaultRoom ??
+    activeRooms
+      .filter(
+        room =>
+          room.roomType === roomType &&
+          (!needsRoom || room.allowedRole === role)
+      )
+      .sort((a, b) => (a.createdAt ?? '').localeCompare(b.createdAt ?? ''))[0];
+  return { room, roomType, needsRoom };
+};
 
 export const SUBTASK_LIMIT = {
   taskType: 200,
@@ -84,16 +110,16 @@ export const SUBTASK_STATUSES: Record<
   SubtaskStatus,
   { label: string; color: string }
 > = {
-  Pending: { label: 'Chờ thực hiện', color: 'gold' },
+  Pending: { label: 'Chờ phòng tiếp nhận', color: 'gold' },
   InProgress: { label: 'Đang thực hiện', color: 'blue' },
-  Completed: { label: 'Đã hoàn tất', color: 'green' },
+  Completed: { label: 'Đã có kết quả', color: 'green' },
 };
 
 export const populated = <T>(
   ref: T | string | null | undefined
 ): T | undefined => (ref && typeof ref === 'object' ? ref : undefined);
 
-export const refId = (ref: string | { _id: string } | null) =>
+export const refId = (ref: string | { _id: string } | null | undefined) =>
   typeof ref === 'string' ? ref : ref?._id;
 
 export const getSubtaskActions = (task: SubtaskRequest, userId?: string) => ({
@@ -105,7 +131,7 @@ export const getSubtaskActions = (task: SubtaskRequest, userId?: string) => ({
   complete: Boolean(
     userId &&
       refId(task.assignedStaffId) === userId &&
-      (task.status === 'Pending' || task.status === 'InProgress')
+      task.status === 'InProgress'
   ),
   remove: Boolean(
     userId && refId(task.requestedById) === userId && task.status === 'Pending'
@@ -123,12 +149,13 @@ export const buildSubtaskCreate = (input: CreateSubtask): CreateSubtask => {
     throw new Error('Tên chỉ định hoặc hướng dẫn không hợp lệ.');
   }
   const serviceId = input.serviceId?.trim();
+  const roomId = input.roomId?.trim();
   return {
     appointmentServiceId: input.appointmentServiceId,
-    assignedStaffId: input.assignedStaffId,
     taskType,
     ...(instructions ? { instructions } : {}),
     ...(serviceId ? { serviceId } : {}),
+    ...(roomId ? { roomId } : {}),
   };
 };
 

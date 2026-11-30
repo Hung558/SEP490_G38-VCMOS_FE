@@ -37,10 +37,8 @@ import ServiceService, {
   serviceCategoryLabels,
   type Service,
 } from '@/services/ServiceService';
-import StaffService, {
-  formatStaffOption,
-  getServiceStaffRole,
-} from '@/services/StaffService';
+import StaffService, { getServiceStaffRole } from '@/services/StaffService';
+import ReceptionStaffPicker from './ReceptionStaffPicker';
 import CageService from '@/services/CageService';
 import { isReceptionCageError } from '@/services/AppointmentOrderService';
 import WalkInService, {
@@ -246,7 +244,11 @@ const WalkInForm = ({
     setStaffLoadingIds(current => [...current, ...ids]);
     for (const id of ids) {
       // No time: for today the BE takes the shift we are in now
-      StaffService.listAvailableStaff({ date: today, serviceId: id })
+      StaffService.listAvailableStaff({
+        date: today,
+        serviceId: id,
+        includeWorkload: true,
+      })
         .then(list =>
           setStaffByService(current => ({ ...current, [id]: list }))
         )
@@ -823,6 +825,11 @@ const WalkInForm = ({
               const role = rowService
                 ? getServiceStaffRole(rowService)
                 : undefined;
+              const staffLabel = !rowService
+                ? 'Người phụ trách'
+                : role === 'Groomer'
+                  ? 'Nhân viên spa phụ trách'
+                  : 'Bác sĩ phụ trách';
               const staffOptions = rowService
                 ? (staffByService[rowService._id] ?? [])
                 : [];
@@ -909,13 +916,7 @@ const WalkInForm = ({
                     <Col xs={24} md={12}>
                       <Form.Item
                         name={[field.name, 'assignedStaffId']}
-                        label={
-                          rowService
-                            ? role === 'Groomer'
-                              ? 'Nhân viên spa phụ trách'
-                              : 'Bác sĩ phụ trách'
-                            : 'Người phụ trách'
-                        }
+                        label={staffLabel}
                         extra={
                           noStaff ? (
                             // Nghiệp vụ 4.2: nobody free, the customer waits or comes another day
@@ -926,19 +927,15 @@ const WalkInForm = ({
                           ) : undefined
                         }
                       >
-                        <Select
+                        <ReceptionStaffPicker
                           allowClear
-                          showSearch
-                          optionFilterProp="label"
+                          aria-label={staffLabel}
                           loading={staffLoading}
                           disabled={!rowService || noStaff}
                           placeholder={
                             rowService ? 'Phân công sau' : 'Chọn dịch vụ trước'
                           }
-                          options={staffOptions.map(s => ({
-                            value: s._id,
-                            label: formatStaffOption(s),
-                          }))}
+                          staff={staffOptions}
                         />
                       </Form.Item>
                     </Col>

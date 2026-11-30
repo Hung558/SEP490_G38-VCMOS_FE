@@ -1,5 +1,9 @@
 import { Alert, Form, Input, InputNumber, Modal, Select, Spin } from 'antd';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import RoomService, {
+  displayRoomName,
+  type Room,
+} from '@/services/RoomService';
 import {
   SERVICE_CATEGORIES,
   SERVICE_DESCRIPTION_MAX,
@@ -42,6 +46,81 @@ const ServiceFormModal = ({
 }: Props) => {
   const [form] = Form.useForm<ServiceFormValues>();
   const isEditing = Boolean(editingService);
+  const role = Form.useWatch('requiredRole', form);
+  const selectedRoom = Form.useWatch('defaultRoomId', form);
+  const [rooms, setRooms] = useState<Room[]>([]);
+  const [roomLoading, setRoomLoading] = useState(false);
+  const [roomFailed, setRoomFailed] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    const controller = new AbortController();
+    setRoomLoading(true);
+    setRoomFailed(false);
+    RoomService.list(undefined, controller.signal)
+      .then(response => {
+        if (!controller.signal.aborted) setRooms(response.data);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setRooms([]);
+          setRoomFailed(true);
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setRoomLoading(false);
+      });
+    return () => controller.abort();
+  }, [open]);
+
+  const roomOptions = rooms
+    .filter(room => room.allowedRole === role && room.status === 'Active')
+    .map(room => ({
+      value: room._id,
+      label: displayRoomName(room.name) + ' · ' + room.code,
+      disabled: false,
+    }));
+  if (selectedRoom && !roomOptions.some(room => room.value === selectedRoom)) {
+    const currentRoom = rooms.find(room => room._id === selectedRoom);
+    roomOptions.push({
+      value: selectedRoom,
+      label: currentRoom
+        ? displayRoomName(currentRoom.name) + ' · Không thể chọn'
+        : 'Phòng đã lưu',
+      disabled: true,
+    });
+  }
+
+  const submit = (values: ServiceFormValues) => {
+    const savedRoom = editingService?.defaultRoomId;
+    const roomChanged = (values.defaultRoomId ?? null) !== (savedRoom ?? null);
+    const roleChanged =
+      editingService &&
+      values.requiredRole !== getServiceStaffRole(editingService);
+    const selected = rooms.find(room => room._id === values.defaultRoomId);
+    if (
+      values.defaultRoomId &&
+      (roomChanged || roleChanged) &&
+      (!selected ||
+        selected.allowedRole !== values.requiredRole ||
+        selected.status !== 'Active')
+    ) {
+      form.setFields([
+        {
+          name: 'defaultRoomId',
+          errors: [
+            'Chọn phòng đang hoạt động phù hợp với vai trò hoặc bỏ chọn phòng.',
+          ],
+        },
+      ]);
+      return;
+    }
+    return onSubmit({
+      ...values,
+      defaultRoomId:
+        isEditing && !roomChanged ? undefined : values.defaultRoomId,
+    });
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -53,6 +132,7 @@ const ServiceFormModal = ({
         requiredRole: getServiceStaffRole(editingService),
         defaultDuration: editingService.defaultDuration ?? null,
         basePrice: editingService.basePrice ?? null,
+        defaultRoomId: editingService.defaultRoomId ?? undefined,
         description: editingService.description ?? '',
       });
     } else {
@@ -98,7 +178,7 @@ const ServiceFormModal = ({
           form={form}
           layout="vertical"
           disabled={loading}
-          onFinish={values => onSubmit(values)}
+          onFinish={submit}
           onValuesChange={changed => {
             // Follow the category until the Admin picks a role by hand
             if (changed.category && !form.isFieldTouched('requiredRole'))
@@ -159,6 +239,29 @@ const ServiceFormModal = ({
                 { value: 'Veterinarian', label: 'Bác sĩ thú y' },
                 { value: 'Groomer', label: 'Nhân viên spa' },
               ]}
+            />
+          </Form.Item>
+          <Form.Item
+            name="defaultRoomId"
+            label="Phòng thực hiện mặc định"
+            extra={
+              roomFailed
+                ? 'Không tải được danh sách phòng. Đóng và mở lại biểu mẫu để thử lại.'
+                : 'Dùng khi bác sĩ chỉ định dịch vụ phụ cho phòng chuyên dụng.'
+            }
+            getValueFromEvent={value => value ?? null}
+          >
+            <Select
+              allowClear
+              loading={roomLoading}
+              disabled={!role || roomLoading || roomFailed}
+              placeholder={
+                role
+                  ? 'Chọn phòng (không bắt buộc)'
+                  : 'Chọn vai trò thực hiện trước'
+              }
+              options={roomOptions}
+              notFoundContent="Không có phòng đang hoạt động phù hợp"
             />
           </Form.Item>
           <Form.Item

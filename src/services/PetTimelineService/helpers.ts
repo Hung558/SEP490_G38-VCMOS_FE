@@ -1,3 +1,4 @@
+import { OVERDUE_LABEL } from '../AppointmentOrderService/helpers.ts';
 import type {
   PetTimelineInvoiceRole,
   PetTimelinePage,
@@ -81,7 +82,7 @@ export const PET_TIMELINE_STATUS_LABELS: Record<string, string> = {
   WaitOwner: 'Chờ chủ đón',
   Done: 'Hoàn tất',
   Cancelled: 'Đã hủy',
-  Overdue: 'Quá giờ hẹn',
+  Overdue: OVERDUE_LABEL,
   Admitted: 'Đang điều trị',
   Discharged: 'Đã xuất viện',
   Completed: 'Hoàn tất',

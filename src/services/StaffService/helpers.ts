@@ -80,6 +80,9 @@ export const buildStaffQuery = (
   if (/^[0-9a-fA-F]{24}$/.test(serviceId)) {
     query.serviceId = serviceId;
   }
+  if (typeof params.includeWorkload === 'boolean') {
+    query.includeWorkload = String(params.includeWorkload);
+  }
   if (
     typeof params.page === 'number' &&
     Number.isInteger(params.page) &&

@@ -3,8 +3,8 @@ import test from 'node:test';
 import {
   buildSubtaskCreate,
   buildSubtaskResult,
-  filterSubtaskPerformers,
   resolveSubtaskTarget,
+  suggestSubtaskRoom,
   getSubtaskActions,
   safeSubtaskImageUrl,
   SUBTASK_IMAGE_MAX,
@@ -12,7 +12,9 @@ import {
 } from '../src/services/SubtaskRequestService/helpers.ts';
 import {
   subtaskById,
+  subtaskClaim,
   subtaskQueue,
+  subtaskRoomQueue,
   subtasksByService,
 } from '../src/services/SubtaskRequestService/urls.ts';
 
@@ -22,10 +24,10 @@ const task = {
   status: 'Pending',
 };
 
-test('workflow gates distinguish assignee from requesting doctor and allow completing Pending', () => {
+test('only the assignee can complete an in-progress task and the requester can cancel a pending task', () => {
   assert.deepEqual(getSubtaskActions(task, 'staff'), {
     start: true,
-    complete: true,
+    complete: false,
     remove: false,
   });
   assert.deepEqual(getSubtaskActions(task, 'vet'), {
@@ -58,7 +60,6 @@ test('creates only the whitelisted fields and rejects blank and oversize text', 
   };
   assert.deepEqual(buildSubtaskCreate(input), {
     appointmentServiceId: 'service',
-    assignedStaffId: 'staff',
     taskType: 'Siêu âm',
   });
   assert.throws(() => buildSubtaskCreate({ ...input, taskType: ' ' }));
@@ -117,6 +118,8 @@ test('accepts only nonempty supported images up to 5 MiB and HTTPS result links'
 test('service history, own queue and task IDs use distinct paths', () => {
   assert.equal(subtasksByService('abc'), '/subtask-requests/service/abc');
   assert.equal(subtaskQueue, '/subtask-requests/my-queue');
+  assert.equal(subtaskRoomQueue, '/subtask-requests/room-queue');
+  assert.equal(subtaskClaim('abc'), '/subtask-requests/abc/claim');
   assert.equal(subtaskById('abc'), '/subtask-requests/abc');
 });
 
@@ -159,7 +162,7 @@ test('a catalogue service sets the role as the BE does and is sent as serviceId'
   );
 });
 
-test('usual task types map to a role; free text keeps every performer', () => {
+test('usual task types map to a role; unknown free text uses backend paraclinical routing', () => {
   assert.deepEqual(resolveSubtaskTarget('Cạo lông', []), { role: 'Groomer' });
   assert.deepEqual(resolveSubtaskTarget('Tắm thuốc', []), { role: 'Groomer' });
   assert.deepEqual(resolveSubtaskTarget('Siêu âm', []), {
@@ -169,34 +172,84 @@ test('usual task types map to a role; free text keeps every performer', () => {
   assert.deepEqual(resolveSubtaskTarget('   ', []), {});
   assert.deepEqual(resolveSubtaskTarget(undefined, []), {});
 
-  const staff = [
-    { _id: 'v1', role: 'Veterinarian' },
-    { _id: 'g1', role: 'Groomer' },
-    { _id: 'v2', role: 'Veterinarian' },
-  ];
   assert.deepEqual(
-    filterSubtaskPerformers(staff, 'Groomer').map(s => s._id),
-    ['g1']
-  );
-  assert.deepEqual(
-    filterSubtaskPerformers(staff, 'Veterinarian').map(s => s._id),
-    ['v1', 'v2']
-  );
-  assert.deepEqual(
-    filterSubtaskPerformers(staff).map(s => s._id),
-    ['v1', 'g1', 'v2']
+    suggestSubtaskRoom(
+      resolveSubtaskTarget('Siêu âm ổ bụng', []),
+      undefined,
+      []
+    ),
+    { room: undefined, roomType: 'Paraclinical', needsRoom: false }
   );
 });
 
-test('the create body carries serviceId only when a catalogue service was picked', () => {
+test('duplicate catalogue names require an explicit service ID and keep its role', () => {
+  const services = [
+    { _id: 'spa', name: 'Chăm sóc da', category: 'Grooming' },
+    { _id: 'lab', name: 'Chăm sóc da', category: 'Paraclinical' },
+  ];
+  assert.deepEqual(resolveSubtaskTarget('Chăm sóc da', services), {
+    ambiguous: true,
+  });
+  assert.deepEqual(resolveSubtaskTarget('Chăm sóc da', services, 'spa'), {
+    role: 'Groomer',
+    serviceId: 'spa',
+  });
+  assert.deepEqual(resolveSubtaskTarget(' Chăm sóc da ', services, 'lab'), {
+    role: 'Veterinarian',
+    serviceId: 'lab',
+  });
+  assert.deepEqual(resolveSubtaskTarget('Siêu âm', services, 'spa'), {
+    role: 'Veterinarian',
+  });
+});
+
+test('room suggestion honors the active service default and otherwise uses the oldest room of the inferred type', () => {
+  const vet = {
+    _id: 'v',
+    roomType: 'Paraclinical',
+    allowedRole: 'Veterinarian',
+  };
+  const groomer = {
+    _id: 'g',
+    roomType: 'Grooming',
+    allowedRole: 'Groomer',
+    createdAt: '2026-11-05',
+  };
+  const groomerDefault = {
+    ...groomer,
+    _id: 'default',
+    createdAt: '2026-11-15',
+  };
+  const active = [groomerDefault, groomer, vet];
+  const target = { role: 'Groomer' };
+  assert.equal(
+    suggestSubtaskRoom(target, { defaultRoomId: 'default' }, active).room,
+    groomerDefault
+  );
+  assert.equal(
+    suggestSubtaskRoom(target, { defaultRoomId: 'inactive' }, active).room,
+    groomer
+  );
+  assert.deepEqual(suggestSubtaskRoom(target, undefined, active), {
+    room: groomer,
+    roomType: 'Grooming',
+    needsRoom: true,
+  });
+  assert.equal(suggestSubtaskRoom(target, undefined, [vet]).room, undefined);
+});
+
+test('the create body includes a selected service or a room override when supplied', () => {
   const base = {
     appointmentServiceId: 'service',
-    assignedStaffId: 'staff',
     taskType: 'Tắm sấy',
   };
   assert.deepEqual(buildSubtaskCreate({ ...base, serviceId: ' spa ' }), {
     ...base,
     serviceId: 'spa',
+  });
+  assert.deepEqual(buildSubtaskCreate({ ...base, roomId: ' room ' }), {
+    ...base,
+    roomId: 'room',
   });
   assert.deepEqual(buildSubtaskCreate({ ...base, serviceId: undefined }), base);
 });

@@ -48,6 +48,7 @@ import PetTimelineService, {
   type PetTimelineStatus,
 } from '@/services/PetTimelineService';
 
+import { OVERDUE_DESCRIPTION } from '@/services/AppointmentOrderService';
 import InvoicePdfButton from '@/components/invoice/InvoicePdfButton';
 import { INVOICE_METHOD_LABELS } from '@/services/InvoiceService';
 import { formatInpatientLogTime } from '@/services/InpatientRecordService/helpers';
@@ -169,7 +170,14 @@ const StatusTag = ({ status, label }: { status: string; label?: string }) => {
         : status === 'Admitted' || status === 'InProgress'
           ? 'blue'
           : 'gold';
-  return <Tag color={color}>{label || getPetTimelineStatusLabel(status)}</Tag>;
+  return (
+    <Tag
+      color={color}
+      title={status === 'Overdue' ? OVERDUE_DESCRIPTION : undefined}
+    >
+      {label || getPetTimelineStatusLabel(status)}
+    </Tag>
+  );
 };
 
 const InvoiceSummary = ({

@@ -1,3 +1,4 @@
+import { OVERDUE_LABEL } from '../../../services/AppointmentOrderService/helpers.ts';
 import type {
   AppointmentStatus,
   ListStaffAppointmentsParams,
@@ -13,7 +14,7 @@ export const RECEPTION_TODAY_GROUPS = [
   { key: 'waitOwner', label: 'Chờ chủ đón', status: 'WaitOwner' },
   { key: 'done', label: 'Hoàn tất', status: 'Done' },
   { key: 'cancelled', label: 'Đã hủy', status: 'Cancelled' },
-  { key: 'overdue', label: 'Quá hạn', status: 'Overdue' },
+  { key: 'overdue', label: OVERDUE_LABEL, status: 'Overdue' },
 ] as const;
 
 export type ReceptionTodayGroup = (typeof RECEPTION_TODAY_GROUPS)[number];

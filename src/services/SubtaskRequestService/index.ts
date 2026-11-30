@@ -8,8 +8,10 @@ import type {
 } from './types';
 import {
   subtaskById,
+  subtaskClaim,
   subtaskQueue,
   subtaskRequests,
+  subtaskRoomQueue,
   subtasksByService,
 } from './urls';
 
@@ -20,7 +22,10 @@ const SubtaskRequestService = {
     status?: SubtaskStatus,
     signal?: AbortSignal
   ): Response<SubtaskRequest[]> =>
-    api.get(subtaskQueue, { params: status ? { status } : undefined, signal }),
+    api.get(subtaskQueue, { params: { scope: 'myAssigned', status }, signal }),
+  listRoomQueue: (signal?: AbortSignal): Response<SubtaskRequest[]> =>
+    api.get(subtaskRoomQueue, { params: { scope: 'room' }, signal }),
+  claim: (id: string): Response<SubtaskRequest> => api.post(subtaskClaim(id)),
   listForService: (
     id: string,
     signal?: AbortSignal
@@ -38,5 +43,6 @@ const SubtaskRequestService = {
 };
 
 export * from './helpers';
+export * from './errors';
 export type * from './types';
 export default SubtaskRequestService;

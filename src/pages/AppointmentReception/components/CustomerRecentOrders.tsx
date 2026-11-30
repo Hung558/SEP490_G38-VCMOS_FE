@@ -9,6 +9,7 @@ import AppointmentOrderService, {
   extractApiError,
   getAppointmentPetName,
   getAppointmentStatusColor,
+  OVERDUE_DESCRIPTION,
   getAppointmentStatusLabel,
 } from '@/services/AppointmentOrderService';
 
@@ -84,7 +85,10 @@ const CustomerRecentOrders = ({
       key: 'status',
       width: 140,
       render: (status: string) => (
-        <Tag color={getAppointmentStatusColor(status)}>
+        <Tag
+          color={getAppointmentStatusColor(status)}
+          title={status === 'Overdue' ? OVERDUE_DESCRIPTION : undefined}
+        >
           {getAppointmentStatusLabel(status)}
         </Tag>
       ),

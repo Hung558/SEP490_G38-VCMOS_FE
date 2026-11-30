@@ -1,3 +1,4 @@
+import { OVERDUE_DESCRIPTION } from '@/services/AppointmentOrderService';
 import { Alert } from 'antd';
 import {
   ClockCircleOutlined,
@@ -99,7 +100,7 @@ export default function PeriodOverview({ report }: Props) {
       <PanelGrid $min={320}>
         <Panel
           title="Lịch hẹn theo trạng thái"
-          info={`Trạng thái hiện tại của lịch có ngày hẹn trong khoảng ${range}.`}
+          info={`Trạng thái hiện tại của lịch có ngày hẹn trong khoảng ${range}. ${OVERDUE_DESCRIPTION}.`}
         >
           <BarList
             whole={stats.totalAppointments}

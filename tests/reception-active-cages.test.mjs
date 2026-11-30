@@ -6,7 +6,13 @@ import {
   indexActiveCagesByOrder,
   matchesActiveCageAssignment,
 } from '../src/pages/AppointmentReception/components/activeCageAssignments.ts';
-import { getReceptionCageChoices } from '../src/pages/AppointmentReception/components/receptionCages.ts';
+import { getReceptionCageChoices, receptionCageLabel } from '../src/pages/AppointmentReception/components/receptionCages.ts';
+
+test('cage chooser labels include the area, coordinates, capacity and isolation', () => {
+  const cage = { label: 'H-01', zone: 'Holding', gridRow: 2, gridCol: 3, size: 'M', isIsolated: true };
+  assert.equal(receptionCageLabel(cage), 'H-01 · Khu Chuồng chờ · Hàng 2 - Cột 3 · Cỡ M · ≤ 15 kg · Cách ly');
+  assert.match(receptionCageLabel({ ...cage, zone: 'InpatientWard', gridRow: undefined }), /Khu Nội trú · Chưa có vị trí trên sơ đồ/);
+});
 
 const ORDER = '6ad96d4a9664da6b2c0d8a01';
 const OTHER_ORDER = '6ad96d4a9664da6b2c0d8a02';

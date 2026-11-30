@@ -35,14 +35,12 @@ import AppointmentServiceService, {
 } from '@/services/AppointmentServiceService';
 import CageService from '@/services/CageService';
 import PetService from '@/services/PetService';
-import StaffService, {
-  formatStaffOption,
-  getServiceStaffRole,
-} from '@/services/StaffService';
+import StaffService, { getServiceStaffRole } from '@/services/StaffService';
 import { serviceCategoryLabels } from '@/services/ServiceService';
 import type { ServiceCategory } from '@/services/ServiceService';
 import { getRoleLabel } from '@/constants/roles';
 import { receptionCageLabel } from './receptionCages';
+import ReceptionStaffPicker from './ReceptionStaffPicker';
 import {
   buildCheckInAssignments,
   getCheckInCageChoices,
@@ -292,6 +290,7 @@ const CheckInForm = ({
               date: appointment.date,
               time: service.scheduledStart || appointment.slotStart,
               serviceId: getServiceRefId(service.serviceId),
+              includeWorkload: true,
             },
             { signal }
           )
@@ -423,7 +422,7 @@ const CheckInForm = ({
               : undefined
           }
         >
-          <Select
+          <ReceptionStaffPicker
             allowClear
             aria-label={`Người phụ trách ${getAppointmentServiceName(service.serviceId)}`}
             placeholder={
@@ -432,12 +431,7 @@ const CheckInForm = ({
                 : `Chọn ${getRoleLabel(role).toLowerCase()}`
             }
             loading={staffLoading}
-            showSearch
-            optionFilterProp="label"
-            options={staff.map(s => ({
-              value: s._id,
-              label: formatStaffOption(s),
-            }))}
+            staff={staff}
             notFoundContent={
               staffError
                 ? 'Chưa tải được nhân sự'

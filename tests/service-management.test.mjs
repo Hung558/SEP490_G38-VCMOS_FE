@@ -145,6 +145,14 @@ test('buildServicePayload keeps empty description to clear it, and omits status 
   assert.equal(created.status, 'Active');
 });
 
+test('service payload distinguishes choosing, clearing and leaving a room unchanged', () => {
+  const values = { name: 'Chụp X-quang', category: 'Paraclinical', defaultDuration: 30, basePrice: 150000 };
+  const roomId = '665f0c2e8a1b2c3d4e5f6a7b';
+  assert.equal('defaultRoomId' in helpers.buildServicePayload(values), false);
+  assert.equal(helpers.buildServicePayload({ ...values, defaultRoomId: roomId }).defaultRoomId, roomId);
+  assert.equal(helpers.buildServicePayload({ ...values, defaultRoomId: null }).defaultRoomId, null);
+});
+
 test('buildServiceQuery drops empty filters and trims search', () => {
   assert.deepEqual(
     helpers.buildServiceQuery({ search: '  khám  ', category: undefined, status: undefined }),

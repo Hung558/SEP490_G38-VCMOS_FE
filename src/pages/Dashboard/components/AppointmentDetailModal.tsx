@@ -32,6 +32,7 @@ import { isMedicalServiceCategory } from '@/services/MedicalRecordService';
 import AppointmentOrderService, {
   getAppointmentStatusLabel,
   getOrderStatusText,
+  OVERDUE_DESCRIPTION,
   getAppointmentStatusColor,
   extractApiError,
   canOwnerCancelAppointment,
@@ -529,10 +530,14 @@ const AppointmentDetailModal: React.FC<AppointmentDetailModalProps> = ({
                 >
                   {inpatientStay
                     ? INPATIENT_STAY_LABEL
-                    : getOrderStatusText(appointment)}{' '}
-                  ({appointment.derivedStatus})
+                    : getOrderStatusText(appointment)}
                 </Tag>
               </Descriptions.Item>
+              {appointment.derivedStatus === 'Overdue' && (
+                <Descriptions.Item label="Lý do" span={2}>
+                  {OVERDUE_DESCRIPTION}
+                </Descriptions.Item>
+              )}
 
               {appointment.derivedStatus === 'Cancelled' && (
                 <Descriptions.Item label="Thông tin hủy lịch">

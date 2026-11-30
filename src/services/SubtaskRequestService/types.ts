@@ -1,4 +1,5 @@
 import type { ClinicalStaffRole } from '@/types';
+import type { Room } from '../RoomService';
 
 export type SubtaskStatus = 'Pending' | 'InProgress' | 'Completed';
 type Ref<T> = string | ({ _id: string } & T) | null;
@@ -8,8 +9,17 @@ type StaffRef = Ref<{
   role?: ClinicalStaffRole;
 }>;
 
+export type SubtaskRoom = Pick<
+  Room,
+  '_id' | 'code' | 'name' | 'roomType' | 'allowedRole'
+> & {
+  createdAt?: string;
+};
+
 export interface SubtaskRequest {
   _id: string;
+  code?: string;
+  roomId?: Ref<Omit<SubtaskRoom, '_id'>>;
   appointmentServiceId: Ref<{
     orderId: Ref<{
       code?: string;
@@ -28,15 +38,17 @@ export interface SubtaskRequest {
   status: SubtaskStatus;
   resultText?: string;
   resultImageUrl?: string;
+  createdAt?: string;
+  claimedAt?: string | null;
   completedAt?: string | null;
 }
 
 export interface CreateSubtask {
   appointmentServiceId: string;
-  assignedStaffId: string;
+  roomId?: string;
   taskType: string;
   instructions?: string;
-  /** Dịch vụ trong danh mục được chỉ định; BE kiểm người thực hiện đúng vai trò */
+  /** Dịch vụ trong danh mục để tính phí và xác định phòng mặc định. */
   serviceId?: string;
 }
 

@@ -116,6 +116,10 @@ export const APPOINTMENT_STATUSES: readonly AppointmentStatus[] = [
   'Overdue',
 ] as const;
 
+export const OVERDUE_LABEL = 'Chưa đến - quá thời gian';
+export const OVERDUE_DESCRIPTION =
+  'Quá 30 phút sau giờ hẹn nhưng chưa tiếp đón (Check-in)';
+
 export const APPOINTMENT_STATUS_LABELS: Record<AppointmentStatus, string> = {
   Booked: 'Đã đặt',
   CheckedIn: 'Đã tiếp nhận',
@@ -123,7 +127,7 @@ export const APPOINTMENT_STATUS_LABELS: Record<AppointmentStatus, string> = {
   WaitOwner: 'Chờ chủ đón',
   Done: 'Hoàn tất',
   Cancelled: 'Đã hủy',
-  Overdue: 'Quá hạn',
+  Overdue: OVERDUE_LABEL,
 };
 
 export const APPOINTMENT_STATUS_COLORS: Record<AppointmentStatus, string> = {

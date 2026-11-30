@@ -107,6 +107,7 @@ export interface ServiceFormValues {
   category?: ServiceCategory;
   /** "Vai trò thực hiện": who can be assigned the service */
   requiredRole?: ServiceStaffRole;
+  defaultRoomId?: string | null;
   defaultDuration?: number | null;
   basePrice?: number | null;
   description?: string;
@@ -164,6 +165,9 @@ export const buildServicePayload = (
   ) {
     payload.requiredRole = values.requiredRole;
   }
+
+  if (values.defaultRoomId !== undefined)
+    payload.defaultRoomId = values.defaultRoomId;
 
   return payload;
 };

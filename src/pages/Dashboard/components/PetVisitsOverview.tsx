@@ -9,6 +9,8 @@ import PetTimelineService, {
 import {
   getAppointmentStatusColor,
   getVietnamTodayString,
+  OVERDUE_LABEL,
+  OVERDUE_DESCRIPTION,
 } from '@/services/AppointmentOrderService';
 import type { Pet } from '@/types';
 import { getSpeciesEmoji } from './PetDetailModal';
@@ -237,8 +239,15 @@ const VisitItem = ({
           {isToday ? <ClockCircleOutlined /> : <CalendarOutlined />}
           {isToday ? time || 'Chưa có giờ hẹn' : formatVisitDate(visit.date)}
         </span>
-        <Tag color={getAppointmentStatusColor(visit.derivedStatus)}>
-          {visit.statusLabel}
+        <Tag
+          color={getAppointmentStatusColor(visit.derivedStatus)}
+          title={
+            visit.derivedStatus === 'Overdue' ? OVERDUE_DESCRIPTION : undefined
+          }
+        >
+          {visit.derivedStatus === 'Overdue'
+            ? OVERDUE_LABEL
+            : visit.statusLabel}
         </Tag>
       </div>
       <div className="visit-services">

@@ -28,6 +28,7 @@ import {
   getAppointmentOwnerPhone,
   getAppointmentPetName,
   getAppointmentStatusColor,
+  OVERDUE_DESCRIPTION,
   getOrderStatusText,
   getVietnamTodayString,
 } from '@/services/AppointmentOrderService';
@@ -358,7 +359,14 @@ const ClinicScheduleTab = ({
           <Text strong style={{ color: '#0958d9' }}>
             {order.code}
           </Text>
-          <Tag color={getAppointmentStatusColor(order.derivedStatus)}>
+          <Tag
+            color={getAppointmentStatusColor(order.derivedStatus)}
+            title={
+              order.derivedStatus === 'Overdue'
+                ? OVERDUE_DESCRIPTION
+                : undefined
+            }
+          >
             {getOrderStatusText(order)}
           </Tag>
           <Tag color={order.isOnline ? 'blue' : 'purple'}>

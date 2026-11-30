@@ -17,6 +17,7 @@ import {
   getAppointmentOwnerPhone,
   getAppointmentPetName,
   getAppointmentStatusColor,
+  OVERDUE_DESCRIPTION,
   getOrderStatusText,
 } from '@/services/AppointmentOrderService';
 import { getAssignmentCageLabel } from '@/services/CageAssignmentService';
@@ -161,7 +162,10 @@ const AppointmentTable = ({
               <Tag color="geekblue">{INPATIENT_STAY_LABEL}</Tag>
             </Tooltip>
           ) : (
-            <Tag color={getAppointmentStatusColor(status)}>
+            <Tag
+              color={getAppointmentStatusColor(status)}
+              title={status === 'Overdue' ? OVERDUE_DESCRIPTION : undefined}
+            >
               {getOrderStatusText(record)}
             </Tag>
           );

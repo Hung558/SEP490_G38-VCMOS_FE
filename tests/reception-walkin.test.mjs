@@ -26,11 +26,27 @@ test('walk-in, staff and order-service URLs match the BE routes', () => {
   );
   assert.equal(walkInUrls.apiWalkInBooking, '/appointment-orders/walk-in');
   assert.equal(staffUrls.apiStaffList, '/users/staff');
+  assert.equal(staffUrls.apiStaffQueue(VET), `/users/staff/${VET}/queue`);
   assert.equal(orderServiceUrls.apiOrderServices, '/appointment-services');
   assert.equal(
     orderServiceUrls.apiAssignStaff(SVC_EXAM),
     `/appointment-services/${SVC_EXAM}/assign-staff`
   );
+});
+
+test('workload ranking keeps the existing service and shift filters', () => {
+  const filters = {
+    status: 'Active',
+    serviceId: SVC_EXAM,
+    date: '2026-11-30',
+    time: '09:30',
+    limit: 100,
+  };
+  assert.deepEqual(
+    staff.buildStaffQuery({ ...filters, includeWorkload: true }),
+    { ...filters, includeWorkload: 'true' }
+  );
+  assert.deepEqual(staff.buildStaffQuery(filters), filters);
 });
 
 test('validateWalkInPhone accepts 10 digits starting with 0, typed with spaces or dots', () => {

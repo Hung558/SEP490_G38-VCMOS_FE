@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { extractApiError } from '@/services/AppointmentServiceService';
-import type { SubtaskRequest } from '@/services/SubtaskRequestService';
+import {
+  getSubtaskError,
+  type SubtaskRequest,
+} from '@/services/SubtaskRequestService';
 
 type Load = (signal: AbortSignal) => Promise<{ data: SubtaskRequest[] }>;
 
-export const useSubtaskList = (load: Load) => {
+export const useSubtaskList = (load: Load, pollMs?: number) => {
   const [items, setItems] = useState<SubtaskRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string>();
@@ -29,7 +31,10 @@ export const useSubtaskList = (load: Load) => {
       } catch (err) {
         if (!controller.signal.aborted) {
           setItems([]);
-          setError(extractApiError(err, 'Không tải được yêu cầu.').message);
+          setError(
+            getSubtaskError(err, 'Không tải được danh sách phiếu chỉ định.')
+              .message
+          );
         }
       } finally {
         if (!controller.signal.aborted) setLoading(false);
@@ -42,6 +47,15 @@ export const useSubtaskList = (load: Load) => {
     void refresh();
     return () => request.current?.abort();
   }, [refresh]);
+
+  useEffect(() => {
+    if (!pollMs) return;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible')
+        void refresh({ silent: true });
+    }, pollMs);
+    return () => window.clearInterval(timer);
+  }, [pollMs, refresh]);
 
   return { items, error, loading, refresh };
 };

@@ -226,7 +226,21 @@ export const useServiceManagement = ({
           isEditing ? 'Không thể cập nhật dịch vụ' : 'Không thể tạo dịch vụ'
         );
         setFormFieldErrors(fieldErrors as Record<string, string>);
-        toast.error(message);
+        toast.error(
+          message
+            .replace(' (defaultRoomId)', '')
+            .replace(' (Active)', '')
+            .replace(/vai trò (Veterinarian|Groomer)/g, (_, role) =>
+              role === 'Veterinarian' ? 'bác sĩ thú y' : 'nhân viên Spa'
+            )
+            .replace(
+              /vai trò dịch vụ \((Veterinarian|Groomer)\)/g,
+              (_, role) =>
+                role === 'Veterinarian'
+                  ? 'vai trò bác sĩ thú y của dịch vụ'
+                  : 'vai trò nhân viên Spa của dịch vụ'
+            )
+        );
       } finally {
         setSaving(false);
       }

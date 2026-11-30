@@ -1,129 +1,112 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Alert,
   AutoComplete,
   Button,
+  ConfigProvider,
   Form,
   Input,
   List,
   Modal,
   Popconfirm,
-  Select,
   Space,
   Tag,
   Typography,
 } from 'antd';
+import viVN from 'antd/locale/vi_VN';
 import { toast } from 'sonner';
-import { getRoleLabel } from '@/constants/roles';
-import { extractApiError } from '@/services/AppointmentServiceService';
-import StaffService, { formatStaffOption } from '@/services/StaffService';
-import { getVietnamTodayString } from '@/services/AppointmentOrderService';
+import RoomService, {
+  displayRoomName,
+  roomTypeLabels,
+} from '@/services/RoomService';
 import SubtaskRequestService, {
-  filterSubtaskPerformers,
+  getSubtaskError,
   getSubtaskActions,
   populated,
   resolveSubtaskTarget,
   SUBTASK_LIMIT,
   SUBTASK_STATUSES,
   SUBTASK_TASK_TYPES,
+  suggestSubtaskRoom,
   type CreateSubtask,
+  type SubtaskRoom,
 } from '@/services/SubtaskRequestService';
 import ServiceService, {
   serviceCategoryLabels,
   type Service,
-  type ServiceCategory,
 } from '@/services/ServiceService';
-import type { StaffMember } from '@/types';
 import { SubtaskDetailLoader } from './SubtaskDetails';
 import { useSubtaskList } from './useSubtaskList';
 
 interface Props {
   serviceId: string;
-  /** HH:mm of the exam; the BE checks the performer is not busy in that shift */
-  workTime?: string | null;
   requesterId?: string;
   canCreate?: boolean;
   createHint?: string;
   onRetryCreate?: () => void;
   onClose: () => void;
 }
-type Fields = Omit<CreateSubtask, 'appointmentServiceId' | 'serviceId'>;
+type Fields = Pick<CreateSubtask, 'taskType' | 'instructions'>;
+
+const describeCatalogueService = (service: Service) =>
+  [serviceCategoryLabels[service.category], service.code]
+    .filter(Boolean)
+    .join(' · ');
 
 const CreateSubtaskForm = ({
   form,
   disabled,
-  requesterId,
-  workTime,
   onFinish,
 }: {
   form: ReturnType<typeof Form.useForm<Fields>>[0];
   disabled: boolean;
-  requesterId?: string;
-  workTime?: string | null;
-  onFinish: (fields: Fields & { serviceId?: string }) => void;
+  onFinish: (fields: Omit<CreateSubtask, 'appointmentServiceId'>) => void;
 }) => {
-  const [staff, setStaff] = useState<StaffMember[]>();
+  const [metadata, setMetadata] = useState<{
+    services: Service[];
+    rooms: SubtaskRoom[];
+  }>();
   const [error, setError] = useState<string>();
   const [revision, setRevision] = useState(0);
-  // Nghiệp vụ 5: bác sĩ giao thêm dịch vụ của phòng khám cho nhân viên khác
-  const [services, setServices] = useState<Service[]>([]);
+  const [selectedServiceId, setSelectedServiceId] = useState<string>();
   useEffect(() => {
     const controller = new AbortController();
-    // B2 (SCR-24 step 3): vets and groomers on shift, i.e. not reported busy
-    // in the shift of the exam (BE f19060f); no fallback to everyone
-    const fetchStaff = async () => {
-      const available = await StaffService.listAvailableStaff(
-        { date: getVietnamTodayString(), time: workTime },
+    Promise.all([
+      ServiceService.listServices(
+        { status: 'Active' },
         { signal: controller.signal }
-      );
-      if (controller.signal.aborted) return;
-      // "Self": the requesting vet can do the task, listed first
-      const ordered = [...available].sort(
-        (a, b) =>
-          Number(b._id === requesterId) - Number(a._id === requesterId) ||
-          a.role.localeCompare(b.role)
-      );
-      setStaff(ordered);
-    };
-    fetchStaff().catch(err => {
-      if (!controller.signal.aborted)
-        setError(extractApiError(err, 'Không tải được nhân sự.').message);
-    });
-    // Without the catalogue the usual task types still work, so a failure is quiet
-    ServiceService.listServices(
-      { status: 'Active' },
-      { signal: controller.signal }
-    )
-      .then(res => {
+      ),
+      RoomService.list({ status: 'Active' }, controller.signal),
+    ])
+      .then(([catalogue, rooms]) => {
         if (!controller.signal.aborted)
-          setServices((res.services || []).filter(s => s.status === 'Active'));
+          setMetadata({ services: catalogue.services, rooms: rooms.data });
       })
-      .catch(() => undefined);
+      .catch(err => {
+        if (!controller.signal.aborted)
+          setError(
+            getSubtaskError(
+              err,
+              'Không tải được danh mục dịch vụ và phòng tiếp nhận.'
+            ).message
+          );
+      });
     return () => controller.abort();
-  }, [revision, requesterId, workTime]);
+  }, [revision]);
 
-  // The performer has to match the chosen task: a spa service only lists groomers
+  const services = metadata?.services ?? [];
   const taskType = Form.useWatch('taskType', form);
-  const target = resolveSubtaskTarget(taskType, services);
-  const performers = useMemo(
-    () => filterSubtaskPerformers(staff ?? [], target.role),
-    [staff, target.role]
-  );
-  const assignedStaffId = Form.useWatch('assignedStaffId', form);
-  useEffect(() => {
-    if (assignedStaffId && !performers.some(p => p._id === assignedStaffId))
-      form.setFieldValue('assignedStaffId', undefined);
-  }, [assignedStaffId, performers, form]);
-  const roleLabel = target.role ? getRoleLabel(target.role) : undefined;
-  const performerHint = [
-    roleLabel
-      ? `Chỉ hiện ${roleLabel.toLowerCase()}: chỉ định này do ${roleLabel.toLowerCase()} làm.`
-      : taskType?.trim()
-        ? 'Chưa rõ việc này của bác sĩ hay nhân viên spa nên hiện cả hai. Chọn trong danh sách gợi ý để lọc đúng người.'
-        : undefined,
-  ]
-    .filter(Boolean)
-    .join(' ');
+  const resolveRoom = (name?: string) => {
+    const target = resolveSubtaskTarget(name, services, selectedServiceId);
+    const service = services.find(item => item._id === target.serviceId);
+    return {
+      ...target,
+      service,
+      ...suggestSubtaskRoom(target, service, metadata?.rooms ?? []),
+    };
+  };
+  const target = resolveRoom(taskType);
+  const noRoom = target.needsRoom && !target.room;
   const commonTypes = SUBTASK_TASK_TYPES.filter(
     type =>
       !services.some(
@@ -147,7 +130,7 @@ const CreateSubtaskForm = ({
                 setRevision(n => n + 1);
               }}
             >
-              Tải lại nhân sự
+              Tải lại danh mục
             </Button>
           }
         />
@@ -155,25 +138,45 @@ const CreateSubtaskForm = ({
       <Form
         form={form}
         layout="vertical"
-        disabled={disabled}
-        onFinish={fields =>
+        disabled={disabled || !metadata}
+        onFinish={fields => {
+          if (!metadata) return;
+          const selection = resolveRoom(fields.taskType);
+          if (selection.ambiguous || (selection.needsRoom && !selection.room))
+            return;
           onFinish({
             ...fields,
-            serviceId: resolveSubtaskTarget(fields.taskType, services)
-              .serviceId,
-          })
-        }
+            serviceId: selection.serviceId,
+            roomId: selection.needsRoom ? selection.room?._id : undefined,
+          });
+        }}
       >
         <Form.Item
           name="taskType"
-          label="Tên chỉ định"
+          label="Dịch vụ hoặc loại yêu cầu"
+          extra={target.service && describeCatalogueService(target.service)}
           rules={[
             { required: true, whitespace: true, message: 'Nhập tên chỉ định.' },
-            { max: SUBTASK_LIMIT.taskType },
+            {
+              max: SUBTASK_LIMIT.taskType,
+              message: 'Tên chỉ định tối đa 200 ký tự.',
+            },
           ]}
         >
           <AutoComplete
             maxLength={SUBTASK_LIMIT.taskType}
+            onChange={() => setSelectedServiceId(undefined)}
+            onSelect={(_, option) => {
+              if (
+                !('serviceId' in option) ||
+                typeof option.serviceId !== 'string' ||
+                !('serviceName' in option) ||
+                typeof option.serviceName !== 'string'
+              )
+                return;
+              form.setFieldValue('taskType', option.serviceName);
+              setSelectedServiceId(option.serviceId);
+            }}
             placeholder="Chọn dịch vụ, chỉ định hoặc nhập tên khác, ví dụ: Siêu âm ổ bụng"
             options={[
               ...(services.length
@@ -181,72 +184,72 @@ const CreateSubtaskForm = ({
                     {
                       label: 'Dịch vụ của phòng khám',
                       options: services.map(s => ({
-                        value: s.name,
-                        label: `${s.name} · ${serviceCategoryLabels[s.category as ServiceCategory] || s.category}`,
+                        value: s._id,
+                        label: `${s.name} · ${describeCatalogueService(s)}`,
+                        serviceName: s.name,
+                        serviceId: s._id,
                       })),
                     },
                   ]
                 : []),
               {
                 label: 'Chỉ định thường dùng',
-                options: commonTypes.map(value => ({ value })),
+                options: commonTypes.map(value => ({ value, label: value })),
               },
             ]}
             filterOption={(input, option) =>
-              // Groups have no value; antd filters their options one by one
-              String(option && 'value' in option ? option.value : '')
-                .toLowerCase()
-                .includes(input.trim().toLowerCase())
+              // The searchable label is independent of the option's ID.
+              (option?.label ?? '')
+                .toLocaleLowerCase('vi')
+                .includes(input.trim().toLocaleLowerCase('vi'))
             }
           />
         </Form.Item>
-        <Form.Item
-          name="assignedStaffId"
-          label="Nhân sự thực hiện"
-          rules={[{ required: true, message: 'Chọn nhân sự thực hiện.' }]}
-          extra={performerHint || undefined}
-        >
-          <Select
-            showSearch
-            optionFilterProp="label"
-            placeholder={
-              roleLabel
-                ? `Chọn ${roleLabel.toLowerCase()}`
-                : 'Chọn bác sĩ hoặc nhân viên spa'
+        <Form.Item label="Phòng tiếp nhận">
+          <Typography.Text
+            type={
+              metadata && (target.ambiguous || noRoom) ? 'warning' : undefined
             }
-            loading={!staff && !error}
-            notFoundContent={
-              staff
-                ? `Hôm nay không có ${roleLabel?.toLowerCase() ?? 'nhân sự'} nào rảnh.`
-                : undefined
-            }
-            options={performers.map(member => ({
-              value: member._id,
-              label: [
-                formatStaffOption(member),
-                member._id === requesterId
-                  ? 'Bản thân'
-                  : getRoleLabel(member.role),
-                member.specialty,
-              ]
-                .filter(Boolean)
-                .join(' · '),
-            }))}
-          />
+          >
+            {!metadata
+              ? error
+                ? 'Chưa tải được phòng tiếp nhận'
+                : 'Đang tải phòng tiếp nhận…'
+              : !taskType?.trim()
+                ? 'Chọn dịch vụ hoặc nhập loại yêu cầu để xem phòng gợi ý.'
+                : target.ambiguous
+                  ? 'Có nhiều dịch vụ cùng tên. Hãy chọn dịch vụ theo danh mục hoặc mã.'
+                  : noRoom
+                    ? 'Chưa có phòng chăm sóc và làm đẹp đang hoạt động.'
+                    : target.room
+                      ? displayRoomName(target.room.name)
+                      : roomTypeLabels[target.roomType]}
+          </Typography.Text>
         </Form.Item>
         <Form.Item
           name="instructions"
           label="Hướng dẫn (không bắt buộc)"
-          rules={[{ max: SUBTASK_LIMIT.instructions }]}
+          rules={[
+            {
+              max: SUBTASK_LIMIT.instructions,
+              message: 'Hướng dẫn tối đa 2.000 ký tự.',
+            },
+          ]}
         >
           <Input.TextArea rows={2} maxLength={SUBTASK_LIMIT.instructions} />
         </Form.Item>
         <Button
           type="primary"
           htmlType="submit"
-          disabled={!performers.length || disabled}
+          disabled={
+            !metadata ||
+            !taskType?.trim() ||
+            target.ambiguous ||
+            noRoom ||
+            disabled
+          }
         >
-          Tạo chỉ định
+          Tạo phiếu chỉ định
         </Button>
       </Form>
     </>
@@ -255,7 +258,6 @@ const CreateSubtaskForm = ({
 
 const ServiceSubtasksModal = ({
   serviceId,
-  workTime,
   requesterId,
   canCreate = false,
   createHint,
@@ -267,7 +269,7 @@ const ServiceSubtasksModal = ({
       SubtaskRequestService.listForService(serviceId, signal),
     [serviceId]
   );
-  const { items, loading, error, refresh } = useSubtaskList(load);
+  const { items, loading, error, refresh } = useSubtaskList(load, 30000);
   const [form] = Form.useForm<Fields>();
   const [busy, setBusy] = useState(false);
   const locked = useRef(false);
@@ -289,7 +291,7 @@ const ServiceSubtasksModal = ({
       toast.success(success);
       await refresh();
     } catch (err) {
-      const parsed = extractApiError(err, 'Không thể lưu thay đổi.');
+      const parsed = getSubtaskError(err, 'Không thể lưu thay đổi.');
       setActionError(parsed.message);
       if ([403, 404, 409].includes(parsed.statusCode ?? 0)) await refresh();
     } finally {
@@ -299,140 +301,151 @@ const ServiceSubtasksModal = ({
   };
 
   return (
-    <Modal
-      open
-      title="Cận lâm sàng và dịch vụ phụ"
-      width={730}
-      footer={null}
-      onCancel={() => {
-        if (!locked.current) onClose();
-      }}
-    >
-      <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-        {actionError && <Alert type="error" showIcon message={actionError} />}
-        {createHint && (
-          <Alert
-            type={onRetryCreate ? 'warning' : 'info'}
-            showIcon
-            message={createHint}
-            action={
-              onRetryCreate && (
-                <Button size="small" onClick={onRetryCreate}>
-                  Kiểm tra lại bệnh án
+    <ConfigProvider locale={viVN}>
+      <Modal
+        open
+        title="Cận lâm sàng và dịch vụ phụ"
+        width={730}
+        footer={null}
+        closable={{ 'aria-label': 'Đóng' }}
+        onCancel={() => {
+          if (!locked.current) onClose();
+        }}
+      >
+        <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+          {actionError && <Alert type="error" showIcon message={actionError} />}
+          {createHint && (
+            <Alert
+              type={onRetryCreate ? 'warning' : 'info'}
+              showIcon
+              message={createHint}
+              action={
+                onRetryCreate && (
+                  <Button size="small" onClick={onRetryCreate}>
+                    Kiểm tra lại bệnh án
+                  </Button>
+                )
+              }
+            />
+          )}
+          {canCreate && (
+            <CreateSubtaskForm
+              form={form}
+              disabled={busy}
+              onFinish={fields =>
+                mutate(
+                  async () => {
+                    const { data } = await SubtaskRequestService.create({
+                      ...fields,
+                      appointmentServiceId: serviceId,
+                    });
+                    if (!data?._id || data.status !== 'Pending')
+                      throw new Error('Máy chủ chưa xác nhận chỉ định mới.');
+                  },
+                  'Đã tạo phiếu chỉ định.',
+                  () => form.resetFields()
+                )
+              }
+            />
+          )}
+          {canCreate && (
+            <Typography.Text type="secondary">
+              Hoàn thành hoặc hủy các yêu cầu còn mở trước khi hoàn tất ca khám.
+            </Typography.Text>
+          )}
+          <Button onClick={refresh} loading={loading} disabled={busy}>
+            Làm mới chỉ định
+          </Button>
+          {error ? (
+            <Alert
+              type="error"
+              showIcon
+              message={error}
+              action={
+                <Button size="small" onClick={refresh}>
+                  Thử lại
                 </Button>
-              )
-            }
-          />
-        )}
-        {canCreate && (
-          <CreateSubtaskForm
-            form={form}
-            disabled={busy}
-            requesterId={requesterId}
-            workTime={workTime}
-            onFinish={fields =>
-              mutate(
-                async () => {
-                  const { data } = await SubtaskRequestService.create({
-                    ...fields,
-                    appointmentServiceId: serviceId,
-                  });
-                  if (!data?._id || data.status !== 'Pending')
-                    throw new Error('Máy chủ chưa xác nhận chỉ định mới.');
-                },
-                'Đã tạo chỉ định.',
-                () => form.resetFields()
-              )
-            }
-          />
-        )}
-        {canCreate && (
-          <Typography.Text type="secondary">
-            Hoàn thành hoặc hủy các yêu cầu còn mở trước khi hoàn tất ca khám.
-          </Typography.Text>
-        )}
-        <Button onClick={refresh} loading={loading} disabled={busy}>
-          Làm mới chỉ định
-        </Button>
-        {error ? (
-          <Alert
-            type="error"
-            showIcon
-            message={error}
-            action={
-              <Button size="small" onClick={refresh}>
-                Thử lại
-              </Button>
-            }
-          />
-        ) : (
-          <List
-            loading={loading}
-            dataSource={items}
-            locale={{ emptyText: 'Ca này chưa có chỉ định.' }}
-            renderItem={task => (
-              <List.Item
-                actions={[
-                  <Button
-                    key="view"
-                    size="small"
-                    onClick={() => setDetail(task._id)}
-                  >
-                    Xem chi tiết
-                  </Button>,
-                  ...(getSubtaskActions(task, requesterId).remove
-                    ? [
-                        <Popconfirm
-                          key="remove"
-                          title="Hủy chỉ định đang chờ?"
-                          okText="Hủy chỉ định"
-                          cancelText="Giữ lại"
-                          onConfirm={() =>
-                            mutate(
-                              () => SubtaskRequestService.remove(task._id),
-                              'Đã hủy chỉ định.'
-                            )
-                          }
-                        >
-                          <Button
-                            size="small"
-                            danger
-                            disabled={busy || loading}
+              }
+            />
+          ) : (
+            <List
+              loading={loading}
+              dataSource={items}
+              locale={{ emptyText: 'Ca này chưa có chỉ định.' }}
+              renderItem={task => (
+                <List.Item
+                  actions={[
+                    <Button
+                      key="view"
+                      size="small"
+                      onClick={() => setDetail(task._id)}
+                    >
+                      Xem chi tiết
+                    </Button>,
+                    ...(getSubtaskActions(task, requesterId).remove
+                      ? [
+                          <Popconfirm
+                            key="remove"
+                            title="Hủy chỉ định đang chờ?"
+                            okText="Hủy chỉ định"
+                            cancelText="Giữ lại"
+                            onConfirm={() =>
+                              mutate(
+                                () => SubtaskRequestService.remove(task._id),
+                                'Đã hủy chỉ định.'
+                              )
+                            }
                           >
-                            Hủy chỉ định
-                          </Button>
-                        </Popconfirm>,
-                      ]
-                    : []),
-                ]}
-              >
-                <List.Item.Meta
-                  title={
-                    <Space wrap>
-                      {task.taskType}
-                      <Tag color={SUBTASK_STATUSES[task.status]?.color}>
-                        {SUBTASK_STATUSES[task.status]?.label ?? task.status}
-                      </Tag>
-                    </Space>
-                  }
-                  description={`Người thực hiện: ${populated(task.assignedStaffId)?.fullName ?? '—'}`}
-                />
-              </List.Item>
-            )}
-          />
+                            <Button
+                              size="small"
+                              danger
+                              disabled={busy || loading}
+                            >
+                              Hủy chỉ định
+                            </Button>
+                          </Popconfirm>,
+                        ]
+                      : []),
+                  ]}
+                >
+                  <List.Item.Meta
+                    title={
+                      <Space wrap>
+                        {task.code && <Tag color="blue">{task.code}</Tag>}
+                        {task.taskType}
+                        <Tag color={SUBTASK_STATUSES[task.status]?.color}>
+                          {task.status === 'Pending' && task.assignedStaffId
+                            ? 'Chờ bắt đầu'
+                            : SUBTASK_STATUSES[task.status].label}
+                        </Tag>
+                      </Space>
+                    }
+                    description={[
+                      displayRoomName(populated(task.roomId)?.name ?? ''),
+                      populated(task.assignedStaffId)?.fullName &&
+                        `Người thực hiện · ${populated(task.assignedStaffId)?.fullName}`,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  />
+                </List.Item>
+              )}
+            />
+          )}
+        </Space>
+        {detail && (
+          <Modal
+            open
+            title="Chi tiết chỉ định"
+            footer={null}
+            closable={{ 'aria-label': 'Đóng' }}
+            onCancel={() => setDetail(undefined)}
+          >
+            <SubtaskDetailLoader key={detail} id={detail} />
+          </Modal>
         )}
-      </Space>
-      {detail && (
-        <Modal
-          open
-          title="Chi tiết chỉ định"
-          footer={null}
-          onCancel={() => setDetail(undefined)}
-        >
-          <SubtaskDetailLoader key={detail} id={detail} />
-        </Modal>
-      )}
-    </Modal>
+      </Modal>
+    </ConfigProvider>
   );
 };
 

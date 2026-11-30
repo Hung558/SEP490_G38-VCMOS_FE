@@ -1,8 +1,9 @@
 import api from '../01_axios';
-import { apiCageDetail, apiCages } from './urls';
+import { apiCageDetail, apiCageLayout, apiCages } from './urls';
 import type {
   Cage,
   CageCreatePayload,
+  CageLayout,
   CageListData,
   CageListParams,
   CageUpdatePayload,
@@ -17,6 +18,9 @@ const listCages = (
     params: buildCageQuery(params),
     signal: config?.signal,
   });
+
+const getLayout = (): Promise<{ success: boolean; data: CageLayout }> =>
+  api.get(apiCageLayout);
 
 const getCage = (
   id: string,
@@ -37,7 +41,14 @@ const updateCage = (
 ): Promise<{ success: boolean; message: string; data: Cage }> =>
   api.patch(apiCageDetail(id), data);
 
+const deleteCage = (
+  id: string
+): Promise<{ success: boolean; message: string; data: Cage }> =>
+  api.delete(apiCageDetail(id));
+
 const CageService = {
+  getLayout,
+  deleteCage,
   listCages,
   getCage,
   createCage,

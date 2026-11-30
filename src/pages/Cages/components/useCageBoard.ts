@@ -1,7 +1,11 @@
 import AppointmentServiceService from '@/services/AppointmentServiceService';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import CageService, { type Cage } from '@/services/CageService';
+import CageService, {
+  extractApiError as extractCageError,
+  type Cage,
+  type CageLayout,
+} from '@/services/CageService';
 import CageAssignmentService from '@/services/CageAssignmentService';
 import AppointmentOrderService, {
   extractApiError,
@@ -37,6 +41,7 @@ interface UseCageBoardOptions {
   canSeeOccupants: boolean;
   /** Receptionist can look orders up (owner phone) and assign/move/release */
   isReceptionist: boolean;
+  isVeterinarian: boolean;
   canAssign: boolean;
 }
 
@@ -44,9 +49,10 @@ export const useCageBoard = ({
   active,
   canSeeOccupants,
   isReceptionist,
+  isVeterinarian,
   canAssign,
 }: UseCageBoardOptions) => {
-  const [cages, setCages] = useState<Cage[]>([]);
+  const [layout, setLayout] = useState<CageLayout | null>(null);
   const [assignments, setAssignments] = useState<CageAssignment[]>([]);
   const [occupants, setOccupants] = useState<Map<string, CageOccupant>>(
     () => new Map()
@@ -147,14 +153,14 @@ export const useCageBoard = ({
     }
     inFlightRef.current = true;
     try {
-      const [cageRes, assignmentRes] = await Promise.all([
-        CageService.listCages({ limit: 100, sort: 'label' }),
+      const [layoutRes, assignmentRes] = await Promise.all([
+        CageService.getLayout(),
         canSeeOccupants
           ? CageAssignmentService.listCageAssignments({ active: true })
           : Promise.resolve(undefined),
       ]);
       if (!mountedRef.current) return;
-      setCages(cageRes.data?.items || []);
+      setLayout(layoutRes.data);
       const open = assignmentRes?.data || [];
       setAssignments(open);
       setError(null);
@@ -165,15 +171,19 @@ export const useCageBoard = ({
       }
       if (canSeeOccupants) {
         const openByCage = indexOpenAssignmentsByCage(open);
-        for (const cage of cageRes.data?.items || []) {
-          if (cage.status === 'Occupied' && !openByCage.has(cage._id)) {
+        for (const cage of layoutRes.data.cages) {
+          if (
+            cage.status === 'Occupied' &&
+            !cage.activeAssignment &&
+            !openByCage.has(cage._id)
+          ) {
             void loadCageHistory(cage);
           }
         }
       }
     } catch (err: unknown) {
       if (!mountedRef.current) return;
-      setError(extractApiError(err, 'Không thể tải sơ đồ chuồng').message);
+      setError(extractCageError(err).message);
     } finally {
       inFlightRef.current = false;
       if (mountedRef.current) setLoaded(true);
@@ -298,14 +308,20 @@ export const useCageBoard = ({
           toast.success(`Đã xếp ${order.code} vào chuồng ${cage.label}`);
         });
 
+  const canReleaseCage = (cage: Cage) =>
+    isReceptionist || (isVeterinarian && cage.zone !== 'InpatientWard');
+
   const releasePet = (cage: Cage, assignment: CageAssignment) =>
-    runMutation(async () => {
-      await CageAssignmentService.releaseAssignment(assignment._id);
-      toast.success(`Đã giải phóng chuồng ${cage.label}`);
-    });
+    !canReleaseCage(cage) || assignment.releasedAt != null
+      ? Promise.resolve(false)
+      : runMutation(async () => {
+          await CageAssignmentService.releaseAssignment(assignment._id);
+          toast.success(`Đã giải phóng chuồng ${cage.label}`);
+        });
 
   return {
-    cages,
+    layout,
+    cages: layout?.cages ?? [],
     assignmentsByCage,
     occupants,
     cageHistory,
@@ -317,6 +333,7 @@ export const useCageBoard = ({
     loadOrdersWithoutCage,
     loadPetWeight,
     assignPet,
+    canReleaseCage,
     releasePet,
   };
 };

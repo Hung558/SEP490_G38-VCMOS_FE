@@ -547,8 +547,8 @@ const SoapForm = ({
           </Button>
           {canComplete && Boolean(openSubtasks) && (
             <Text type="danger" role="alert">
-              Còn {openSubtasks} sub-task chưa hoàn tất. Vui lòng hoàn thiện
-              bệnh án và đóng mọi sub-task trước khi hoàn tất.
+              Còn {openSubtasks} phiếu chỉ định chưa hoàn tất. Vui lòng hoàn
+              thiện bệnh án và đóng mọi sub-task trước khi hoàn tất.
             </Text>
           )}
           {canComplete && (

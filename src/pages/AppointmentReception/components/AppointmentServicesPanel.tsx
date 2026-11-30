@@ -43,10 +43,7 @@ import {
   canReceptionCancelAppointment,
   canReceptionCancelService,
 } from '@/services/AppointmentOrderService';
-import StaffService, {
-  formatStaffOption,
-  getServiceStaffRole,
-} from '@/services/StaffService';
+import StaffService, { getServiceStaffRole } from '@/services/StaffService';
 import ServiceService, {
   serviceCategoryLabels,
 } from '@/services/ServiceService';
@@ -56,6 +53,7 @@ import type {
 } from '@/services/ServiceService';
 import { getRoleLabel } from '@/constants/roles';
 import { OrderServiceCard } from './styles';
+import ReceptionStaffPicker from './ReceptionStaffPicker';
 
 import BookingServiceGroupFilter from '@/components/booking/BookingServiceGroupFilter';
 import {
@@ -212,6 +210,7 @@ const AppointmentServicesPanel = ({
         date: orderDate,
         time: item.scheduledStart || appointment.slotStart,
         serviceId: getServiceRefId(item.serviceId),
+        includeWorkload: true,
       },
       { signal: controller.signal }
     )
@@ -409,15 +408,13 @@ const AppointmentServicesPanel = ({
       return (
         <>
           <div className="assign-row">
-            <Select
+            <ReceptionStaffPicker
               autoFocus
               aria-label={
                 role === 'Groomer'
                   ? 'Nhân viên spa phụ trách'
                   : 'Bác sĩ phụ trách'
               }
-              showSearch
-              optionFilterProp="label"
               loading={staffLoading}
               value={eligibleSelection ? selectedStaffId : undefined}
               disabled={
@@ -431,10 +428,7 @@ const AppointmentServicesPanel = ({
                 role === 'Groomer' ? 'Chọn nhân viên spa' : 'Chọn bác sĩ thú y'
               }
               notFoundContent={staffLoading ? 'Đang tải...' : MSG23}
-              options={staff.map(s => ({
-                value: s._id,
-                label: formatStaffOption(s),
-              }))}
+              staff={staff}
             />
             <Button
               type="primary"
