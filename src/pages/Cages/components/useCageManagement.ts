@@ -326,11 +326,36 @@ export const useCageManagement = ({ pageSize }: UseCageManagementOptions) => {
     }
   };
 
+  // 01/12 "Xóa hàng" / "Xóa cột": delete the empty cages of the last line of a
+  // map one by one (soft delete on the BE, history kept)
+  const deleteCages = async (list: readonly Cage[]): Promise<boolean> => {
+    if (!isAdmin || saving || !list.length) return false;
+    if (list.some(cage => cage.status !== 'Available')) return false;
+    setSaving(true);
+    const failed: string[] = [];
+    try {
+      for (const cage of list) {
+        try {
+          await CageService.deleteCage(cage._id);
+        } catch (err: unknown) {
+          failed.push(`${cage.label}: ${extractApiError(err).message}`);
+        }
+      }
+      if (failed.length) toast.error(`Chưa xóa được ${failed.join('; ')}`);
+      else toast.success(`Đã xóa ${list.length} chuồng khỏi sơ đồ`);
+      void fetchCages();
+      return !failed.length;
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const hasFilters = Boolean(
     status || size || isIsolated !== undefined || sort
   );
 
   return {
+    deleteCages,
     isAdmin,
     isReceptionist,
     isVeterinarian,

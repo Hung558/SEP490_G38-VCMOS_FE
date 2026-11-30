@@ -27,6 +27,7 @@ import {
 /** What a cage card shows about the pet inside (fetched once per order) */
 export interface CageOccupant {
   petName?: string;
+  petCode?: string;
   photoUrl?: string | null;
   weight?: number | null;
   ownerName?: string;
@@ -93,6 +94,7 @@ export const useCageBoard = ({
       if (petResult.status === 'fulfilled' && petResult.value?.pet) {
         const pet = petResult.value.pet;
         occupant.petName = pet.name;
+        occupant.petCode = pet.code;
         occupant.photoUrl = pet.photoUrl;
         occupant.weight = pet.weight;
       }
@@ -120,6 +122,7 @@ export const useCageBoard = ({
         const previous = prev.get(key);
         return new Map(prev).set(key, {
           petName: occupant.petName ?? previous?.petName,
+          petCode: occupant.petCode ?? previous?.petCode,
           photoUrl: occupant.photoUrl ?? previous?.photoUrl,
           weight: occupant.weight ?? previous?.weight,
           ownerName: occupant.ownerName ?? previous?.ownerName,
