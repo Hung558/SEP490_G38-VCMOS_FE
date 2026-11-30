@@ -458,3 +458,17 @@ test('clinical staff choices show names without account codes', () => {
     'Nguyễn Minh Anh'
   );
 });
+
+test('the walk-in form has no pet notes field (removed 30/11 on request)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const modal = readFileSync(
+    new URL(
+      '../src/pages/AppointmentReception/components/WalkInModal.tsx',
+      import.meta.url
+    ),
+    'utf8'
+  );
+  assert.doesNotMatch(modal, /Ghi chú về thú cưng|\['petInfo', 'notes'\]/);
+  // The visit note stays: it is what fills the vet's S
+  assert.match(modal, /name="note"\s+label="Triệu chứng ban đầu \/ ghi chú"/);
+});

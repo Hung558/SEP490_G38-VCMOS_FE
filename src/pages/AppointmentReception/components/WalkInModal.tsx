@@ -67,7 +67,6 @@ import {
 import {
   MSG_PET_WEIGHT,
   PET_NAME_MAX_LENGTH,
-  PET_NOTES_MAX_LENGTH,
   isValidPetWeight,
 } from '@/constants/pet';
 import { ModalFooterBar, SectionBlock, ServiceRowCard } from './styles';
@@ -102,7 +101,6 @@ interface WalkInFormFields {
     weight?: number | null;
     coatColor?: string;
     dob?: Dayjs | null;
-    notes?: string;
   };
   services?: WalkInServiceRow[];
   cageId?: string;
@@ -728,33 +726,15 @@ const WalkInForm = ({
           />
         </Form.Item>
       </Col>
-      <Col xs={24}>
-        <Form.Item
-          name={['petInfo', 'notes']}
-          label="Ghi chú về thú cưng"
-          rules={[
-            {
-              max: PET_NOTES_MAX_LENGTH,
-              message: `Ghi chú tối đa ${PET_NOTES_MAX_LENGTH} ký tự`,
-            },
-          ]}
-        >
-          <Input.TextArea
-            rows={2}
-            maxLength={PET_NOTES_MAX_LENGTH}
-            showCount
-            placeholder="Dị ứng, tính cách, tiền sử bệnh..."
-          />
-        </Form.Item>
-      </Col>
     </Row>
   );
 
   const renderPet = () => (
     <>
-      <div className="section-subtitle">Thú cưng</div>
       {usingExistingPet ? (
         <>
+          {/* 30/11: the new pet form has no "Thú cưng" heading (its fields say it) */}
+          <div className="section-subtitle">Thú cưng</div>
           <Form.Item
             name="petId"
             rules={[{ required: true, message: 'Vui lòng chọn thú cưng' }]}
@@ -1001,7 +981,7 @@ const WalkInForm = ({
 
       <Form.Item
         name="note"
-        label="Ghi chú triệu chứng / Yêu cầu của khách"
+        label="Triệu chứng ban đầu / ghi chú"
         rules={[
           {
             max: WALK_IN_NOTE_MAX,
