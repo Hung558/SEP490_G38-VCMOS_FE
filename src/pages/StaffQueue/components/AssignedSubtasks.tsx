@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { Alert, Button, Input, Modal, Space, Typography } from 'antd';
 import { toast } from 'sonner';
+import ImagePicker from '@/components/common/ImagePicker';
 import { extractApiError } from '@/services/AppointmentServiceService';
 import SubtaskRequestService, {
   getSubtaskActions,
@@ -37,11 +38,26 @@ const ResultModal = ({
       okText="Hoàn tất yêu cầu"
       cancelText="Quay lại"
       confirmLoading={busy}
+      style={{ top: 16, margin: '0 auto', paddingBottom: 16 }}
+      styles={{
+        content: {
+          display: 'flex',
+          flexDirection: 'column',
+          maxHeight: 'calc(100dvh - 32px)',
+          overflow: 'hidden',
+        },
+        header: { flexShrink: 0, overflowWrap: 'anywhere', paddingRight: 24 },
+        body: { minHeight: 0, overflowY: 'auto' },
+        footer: { flexShrink: 0 },
+      }}
       okButtonProps={{
         disabled: Boolean(fileError) || (!text.trim() && !file),
       }}
       onCancel={onClose}
-      onOk={() => onSave({ resultText: text, resultImage: file })}
+      onOk={() => {
+        if (busy || fileError || (!text.trim() && !file)) return;
+        onSave({ resultText: text, resultImage: file });
+      }}
     >
       <Space direction="vertical" style={{ width: '100%' }}>
         <Typography.Text>
@@ -57,19 +73,22 @@ const ResultModal = ({
           maxLength={SUBTASK_LIMIT.resultText}
           onChange={event => setText(event.target.value)}
         />
-        <label htmlFor="subtask-result-image">Ảnh kết quả</label>
-        <Input
-          id="subtask-result-image"
-          type="file"
+        <ImagePicker
+          label="Ảnh kết quả"
+          files={file ? [file] : []}
+          onChange={files => {
+            if (!busy) setFile(files[0]);
+          }}
           disabled={busy}
           accept={SUBTASK_IMAGE_TYPES.join(',')}
-          onChange={event => {
-            const next = event.target.files?.[0];
-            setFile(next);
-            setFileError(next ? validateSubtaskImage(next) : undefined);
+          hint="JPEG, PNG hoặc WebP, nhỏ hơn 5 MB."
+          validateFile={validateSubtaskImage}
+          error={fileError}
+          removeLabel="Bỏ ảnh kết quả"
+          onValidationError={error => {
+            if (!busy) setFileError(error);
           }}
         />
-        {fileError && <Alert type="error" showIcon message={fileError} />}
       </Space>
     </Modal>
   );

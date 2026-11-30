@@ -10,6 +10,7 @@ import {
   Typography,
 } from 'antd';
 import { toast } from 'sonner';
+import ImagePicker from '@/components/common/ImagePicker';
 import type { GroomingNote, GroomingNoteDraft } from '@/types';
 import AppointmentServiceService, {
   extractApiError,
@@ -77,18 +78,6 @@ const GroomingNoteModal = ({
     return () => controller.abort();
   }, [attempt, mode, serviceId]);
 
-  const selectPhoto = (field: PhotoField, file?: File) => {
-    if (!file || savingRef.current) return;
-    const invalid = validateGroomingPhoto(file);
-    setPhotoErrors(prev => ({ ...prev, [field]: invalid }));
-    if (!invalid) setDraft(prev => ({ ...prev, [field]: file }));
-  };
-
-  const removePhoto = (field: PhotoField) => {
-    setDraft(prev => ({ ...prev, [field]: undefined }));
-    setPhotoErrors(prev => ({ ...prev, [field]: undefined }));
-  };
-
   const submit = async () => {
     if (mode !== 'create' || !canCreate || note || savingRef.current) return;
     if (Object.values(photoErrors).some(Boolean)) return;
@@ -148,6 +137,18 @@ const GroomingNoteModal = ({
       onCancel={close}
       closable={!saving}
       maskClosable={false}
+      style={{ top: 16, margin: '0 auto', paddingBottom: 16 }}
+      styles={{
+        content: {
+          display: 'flex',
+          flexDirection: 'column',
+          maxHeight: 'calc(100dvh - 32px)',
+          overflow: 'hidden',
+        },
+        header: { flexShrink: 0, overflowWrap: 'anywhere', paddingRight: 24 },
+        body: { minHeight: 0, overflowY: 'auto' },
+        footer: { flexShrink: 0 },
+      }}
       footer={
         <Space>
           <Button disabled={saving} onClick={close}>
@@ -217,41 +218,31 @@ const GroomingNoteModal = ({
               />
             </Form.Item>
           ))}
-          {GROOMING_PHOTO_FIELDS.map(([field, label]) => (
-            <Form.Item
-              key={field}
-              label={label}
-              htmlFor={`${formId}-${field}`}
-              validateStatus={photoErrors[field] ? 'error' : undefined}
-              help={
-                photoErrors[field] ? (
-                  <span role="alert">{photoErrors[field]}</span>
-                ) : undefined
-              }
-              extra="JPEG, PNG hoặc WebP, dưới 5 MiB mỗi ảnh."
-            >
-              <Space wrap>
-                <input
-                  type="file"
-                  id={`${formId}-${field}`}
+          {GROOMING_PHOTO_FIELDS.map(([field, label]) => {
+            const photo = draft[field];
+            return (
+              <Form.Item key={field}>
+                <ImagePicker
+                  label={label}
+                  files={photo ? [photo] : []}
+                  onChange={files => {
+                    if (savingRef.current || !canCreate) return;
+                    setDraft(prev => ({ ...prev, [field]: files[0] }));
+                  }}
                   accept={GROOMING_PHOTO_MIME_TYPES.join(',')}
+                  hint="JPEG, PNG hoặc WebP, dưới 5 MiB mỗi ảnh."
+                  validateFile={validateGroomingPhoto}
                   disabled={saving || !canCreate}
-                  onChange={event => {
-                    selectPhoto(field, event.currentTarget.files?.[0]);
-                    event.currentTarget.value = '';
+                  error={photoErrors[field]}
+                  removeLabel={`Bỏ ${label.toLowerCase()}`}
+                  onValidationError={error => {
+                    if (savingRef.current || !canCreate) return;
+                    setPhotoErrors(prev => ({ ...prev, [field]: error }));
                   }}
                 />
-                {(draft[field] || photoErrors[field]) && (
-                  <Space wrap>
-                    {draft[field] && <Text>{draft[field]?.name}</Text>}
-                    <Button size="small" onClick={() => removePhoto(field)}>
-                      Bỏ {label.toLowerCase()}
-                    </Button>
-                  </Space>
-                )}
-              </Space>
-            </Form.Item>
-          ))}
+              </Form.Item>
+            );
+          })}
         </Form>
       )}
     </Modal>

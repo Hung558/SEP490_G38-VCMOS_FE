@@ -8,17 +8,12 @@ import {
   DatePicker,
   InputNumber,
   Button,
-  Upload,
   Typography,
   Row,
   Col,
 } from 'antd';
-import {
-  UploadOutlined,
-  DeleteOutlined,
-  PictureOutlined,
-  SaveOutlined,
-} from '@ant-design/icons';
+import { SaveOutlined } from '@ant-design/icons';
+import ImagePicker from '@/components/common/ImagePicker';
 import dayjs from 'dayjs';
 import { toast } from 'sonner';
 import PetService from '@/services/PetService';
@@ -45,56 +40,6 @@ interface PetFormModalProps {
 
 const ModalContentWrapper = styled.div`
   padding: 8px 0;
-
-  .photo-upload-section {
-    display: flex;
-    align-items: center;
-    gap: 20px;
-    padding: 16px;
-    background: #f8fafc;
-    border: 1px dashed #cbd5e1;
-    border-radius: 12px;
-    margin-bottom: 24px;
-
-    .photo-preview {
-      width: 88px;
-      height: 88px;
-      border-radius: 12px;
-      object-fit: cover;
-      border: 2px solid #0d9488;
-      box-shadow: 0 2px 8px rgba(13, 148, 136, 0.15);
-    }
-
-    .photo-placeholder {
-      width: 88px;
-      height: 88px;
-      border-radius: 12px;
-      background: #e2e8f0;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      color: #94a3b8;
-      font-size: 24px;
-      border: 1px dashed #cbd5e1;
-
-      span {
-        font-size: 11px;
-        margin-top: 4px;
-        color: #64748b;
-      }
-    }
-
-    .upload-info {
-      flex: 1;
-
-      .upload-hint {
-        font-size: 12px;
-        color: #64748b;
-        margin-top: 6px;
-      }
-    }
-  }
 
   .form-section-title {
     font-size: 13px;
@@ -150,7 +95,6 @@ const PetFormModal: React.FC<PetFormModalProps> = ({
   const [form] = Form.useForm();
   const [loading, setLoading] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const speciesChoice = Form.useWatch('species', form);
 
   const isEdit = Boolean(editingPet);
@@ -168,45 +112,14 @@ const PetFormModal: React.FC<PetFormModalProps> = ({
           weight: editingPet.weight ?? null,
           notes: editingPet.notes || '',
         });
-        setPreviewUrl(editingPet.photoUrl || null);
         setSelectedFile(null);
       } else {
         form.resetFields();
         form.setFieldsValue({ species: 'Chó' });
         setSelectedFile(null);
-        setPreviewUrl(null);
       }
     }
   }, [open, editingPet, form]);
-
-  // Clean up object URL when unmounting or changing photo
-  useEffect(() => {
-    return () => {
-      if (previewUrl && previewUrl.startsWith('blob:')) {
-        URL.revokeObjectURL(previewUrl);
-      }
-    };
-  }, [previewUrl]);
-
-  // Handle local photo selection
-  const handlePhotoSelect = (file: File) => {
-    if (!isValidPetPhoto(file)) {
-      toast.error(MSG_INVALID_PHOTO);
-      return false;
-    }
-
-    setSelectedFile(file);
-    const objectUrl = URL.createObjectURL(file);
-    setPreviewUrl(objectUrl);
-    return false; // Prevent automatic upload by AntD
-  };
-
-  // The BE can replace a pet's photo but cannot delete it, so this only drops
-  // the newly picked file and goes back to the photo already saved (if any)
-  const handleDiscardNewPhoto = () => {
-    setSelectedFile(null);
-    setPreviewUrl(editingPet?.photoUrl || null);
-  };
 
   // Submit form handler
   const handleSubmit = async () => {
@@ -312,6 +225,18 @@ const PetFormModal: React.FC<PetFormModalProps> = ({
         </div>
       }
       width={680}
+      style={{ top: 16, margin: '0 auto', paddingBottom: 16 }}
+      styles={{
+        content: {
+          display: 'flex',
+          flexDirection: 'column',
+          maxHeight: 'calc(100dvh - 32px)',
+          overflow: 'hidden',
+        },
+        header: { flexShrink: 0, overflowWrap: 'anywhere', paddingRight: 24 },
+        body: { minHeight: 0, overflowY: 'auto' },
+        footer: { flexShrink: 0 },
+      }}
       destroyOnHidden
       footer={[
         <Button key="cancel" onClick={onCancel} disabled={loading}>
@@ -330,51 +255,21 @@ const PetFormModal: React.FC<PetFormModalProps> = ({
       ]}
     >
       <ModalContentWrapper>
-        {/* Photo Upload Section */}
-        <div className="photo-upload-section">
-          {previewUrl ? (
-            <img src={previewUrl} alt="Pet Avatar" className="photo-preview" />
-          ) : (
-            <div className="photo-placeholder">
-              <PictureOutlined />
-              <span>Chưa có ảnh</span>
-            </div>
-          )}
-
-          <div className="upload-info">
-            <div
-              style={{
-                display: 'flex',
-                gap: 10,
-                alignItems: 'center',
-                flexWrap: 'wrap',
-              }}
-            >
-              <Upload
-                accept={PET_PHOTO_TYPES.join(',')}
-                showUploadList={false}
-                beforeUpload={handlePhotoSelect}
-              >
-                <Button icon={<UploadOutlined />} style={{ borderRadius: 8 }}>
-                  {previewUrl ? 'Thay đổi ảnh' : 'Tải ảnh lên'}
-                </Button>
-              </Upload>
-
-              {selectedFile && (
-                <Button
-                  danger
-                  type="text"
-                  icon={<DeleteOutlined />}
-                  onClick={handleDiscardNewPhoto}
-                >
-                  {editingPet?.photoUrl ? 'Giữ ảnh cũ' : 'Xóa ảnh'}
-                </Button>
-              )}
-            </div>
-            <div className="upload-hint">
-              Hỗ trợ định dạng JPG hoặc PNG. Dung lượng tệp tối đa 5MB.
-            </div>
-          </div>
+        <div style={{ marginBottom: 24 }}>
+          <ImagePicker
+            key={`${open}-${editingPet?._id || 'new'}`}
+            label="Ảnh thú cưng"
+            files={selectedFile ? [selectedFile] : []}
+            onChange={files => setSelectedFile(files[0] || null)}
+            existingUrl={editingPet?.photoUrl || undefined}
+            accept={PET_PHOTO_TYPES.join(',')}
+            validateFile={file =>
+              isValidPetPhoto(file) ? undefined : MSG_INVALID_PHOTO
+            }
+            hint="JPG hoặc PNG, tối đa 5 MB."
+            disabled={loading}
+            removeLabel={editingPet?.photoUrl ? 'Giữ ảnh cũ' : 'Gỡ ảnh'}
+          />
         </div>
 
         <Form form={form} layout="vertical" requiredMark="optional">

@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import styled from 'styled-components';
-import { Alert, Button, Input, Progress, Space, Spin, Tag, Upload } from 'antd';
-import type { UploadFile } from 'antd';
+import { Alert, Button, Input, Progress, Space, Spin, Tag } from 'antd';
+import ImagePicker from '@/components/common/ImagePicker';
 import {
   CheckOutlined,
   InfoCircleOutlined,
@@ -348,7 +348,7 @@ const AiAssessmentSection: React.FC<AiAssessmentSectionProps> = ({
   const [codes, setCodes] = useState<string[]>([]);
   const [custom, setCustom] = useState<string[]>([]);
   const [customDraft, setCustomDraft] = useState('');
-  const [photoList, setPhotoList] = useState<UploadFile[]>([]);
+  const [photoList, setPhotoList] = useState<File[]>([]);
   const [description, setDescription] = useState('');
   const [fieldErrors, setFieldErrors] = useState<AiAssessmentFieldErrors>({});
 
@@ -523,9 +523,7 @@ const AiAssessmentSection: React.FC<AiAssessmentSectionProps> = ({
 
   const handleAnalyze = async () => {
     if (analyzing) return;
-    const photos = photoList
-      .map(item => item.originFileObj)
-      .filter((file): file is NonNullable<typeof file> => !!file);
+    const photos = photoList;
     const errors = validateAiAssessmentInput({
       petId: selectedPetId,
       description,
@@ -687,56 +685,20 @@ const AiAssessmentSection: React.FC<AiAssessmentSectionProps> = ({
       </section>
 
       <section className="field">
-        <h3 className="field-title">
-          Ảnh chụp vùng bệnh / biểu hiện
-          <span className="hint">
-            Không bắt buộc, tối đa {AI_MAX_PHOTOS} ảnh
-          </span>
-        </h3>
-        <Upload
-          listType="picture-card"
-          accept={AI_PHOTO_ACCEPT}
-          multiple
-          fileList={photoList}
-          disabled={analyzing}
-          showUploadList={{ showPreviewIcon: false }}
-          beforeUpload={(file, batch) => {
-            const problem = validateAiPhoto(file);
-            if (problem) {
-              toast.error(`${file.name}: ${problem}`);
-              return Upload.LIST_IGNORE;
-            }
-            const validBefore = batch
-              .slice(0, batch.indexOf(file))
-              .filter(item => !validateAiPhoto(item)).length;
-            if (photoList.length + validBefore >= AI_MAX_PHOTOS) {
-              toast.error(`Chỉ được tải lên tối đa ${AI_MAX_PHOTOS} ảnh`, {
-                id: 'ai-photo-limit',
-              });
-              return Upload.LIST_IGNORE;
-            }
-            // Kept in the form, sent with the check
-            return false;
-          }}
-          onChange={({ fileList }) => {
-            setPhotoList(fileList.slice(0, AI_MAX_PHOTOS));
+        <ImagePicker
+          label="Ảnh chụp vùng bệnh / biểu hiện"
+          files={photoList}
+          onChange={files => {
+            setPhotoList(files);
             clearFieldError('photos');
           }}
-        >
-          {photoList.length < AI_MAX_PHOTOS && (
-            <div>
-              <PlusOutlined />
-              <div style={{ marginTop: 6, fontSize: 12 }}>Thêm ảnh</div>
-            </div>
-          )}
-        </Upload>
-        <div className="upload-spec">
-          JPG hoặc PNG, tối đa 5MB mỗi ảnh. Chụp rõ vùng da, mắt hoặc chất bài
-          tiết nghi ngờ bất thường.
-        </div>
-        {fieldErrors.photos && (
-          <div className="field-error">{fieldErrors.photos}</div>
-        )}
+          accept={AI_PHOTO_ACCEPT}
+          validateFile={validateAiPhoto}
+          maxFiles={AI_MAX_PHOTOS}
+          disabled={analyzing}
+          error={fieldErrors.photos}
+          hint="Không bắt buộc. JPG hoặc PNG, tối đa 5 MB mỗi ảnh, tối đa 3 ảnh. Chụp rõ vùng da, mắt hoặc chất bài tiết nghi ngờ bất thường."
+        />
       </section>
 
       {fieldErrors.petId && (

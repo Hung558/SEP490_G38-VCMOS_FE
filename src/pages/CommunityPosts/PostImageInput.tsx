@@ -1,5 +1,6 @@
-import { useEffect, useId, useState } from 'react';
+import { useState } from 'react';
 import { Button, Space } from 'antd';
+import ImagePicker from '@/components/common/ImagePicker';
 import {
   IMAGE_ACCEPT,
   safePostImageUrl,
@@ -22,70 +23,46 @@ export default function PostImageInput({
   disabled,
   error,
 }: Props) {
-  const id = useId();
-  const [preview, setPreview] = useState<string>();
-  const [fileError, setFileError] = useState<string>();
-  useEffect(() => {
-    if (!value.file) {
-      setPreview(undefined);
-      return;
-    }
-    const url = URL.createObjectURL(value.file);
-    setPreview(url);
-    return () => URL.revokeObjectURL(url);
-  }, [value.file]);
-  const image = preview || safePostImageUrl(value.existingUrl);
-  const validationError = fileError || error;
+  // Community-only actions must also clear the shared picker's validation state.
+  const [pickerVersion, setPickerVersion] = useState(0);
+
   return (
     <div className="community-image-input">
-      <label htmlFor={id}>{label}</label>
-      <p id={`${id}-hint`} className="community-help">
-        JPEG, PNG hoặc WebP, mỗi ảnh tối đa 5 MB.
-      </p>
-      {image && (
-        <img
-          src={image}
-          alt={`Ảnh đã chọn: ${label}`}
-          className="community-image-preview"
-        />
-      )}
-      <input
-        id={id}
-        type="file"
-        accept={IMAGE_ACCEPT}
-        disabled={disabled}
-        aria-describedby={`${id}-hint ${id}-error`}
-        aria-invalid={Boolean(validationError)}
-        onChange={event => {
-          const file = event.target.files?.[0];
-          event.target.value = '';
-          if (!file) return;
-          const failure = validatePostImage(file);
-          setFileError(failure);
-          if (!failure) onChange({ ...value, file });
+      <ImagePicker
+        key={pickerVersion}
+        label={label}
+        files={value.file ? [value.file] : []}
+        onChange={files => {
+          onChange(files[0] ? { ...value, file: files[0] } : {});
         }}
+        accept={IMAGE_ACCEPT}
+        hint="JPEG, PNG hoặc WebP, mỗi ảnh tối đa 5 MB."
+        validateFile={validatePostImage}
+        disabled={disabled}
+        error={error}
+        existingUrl={safePostImageUrl(value.existingUrl)}
+        removeLabel="Gỡ ảnh"
       />
-      {value.file && (
-        <p className="community-help">Ảnh mới: {value.file.name}</p>
-      )}
-      {(value.file || value.existingUrl) && (
+      {value.existingUrl && (
         <Space wrap>
-          <Button
-            size="small"
-            disabled={disabled}
-            onClick={() => {
-              setFileError(undefined);
-              onChange({});
-            }}
-          >
-            Gỡ ảnh
-          </Button>
-          {value.file && value.existingUrl && (
+          {!value.file && (
             <Button
               size="small"
               disabled={disabled}
               onClick={() => {
-                setFileError(undefined);
+                setPickerVersion(version => version + 1);
+                onChange({});
+              }}
+            >
+              Gỡ ảnh
+            </Button>
+          )}
+          {value.file && (
+            <Button
+              size="small"
+              disabled={disabled}
+              onClick={() => {
+                setPickerVersion(version => version + 1);
                 onChange({ existingUrl: value.existingUrl });
               }}
             >
@@ -94,13 +71,6 @@ export default function PostImageInput({
           )}
         </Space>
       )}
-      <p
-        id={`${id}-error`}
-        className="community-field-error"
-        role={validationError ? 'alert' : undefined}
-      >
-        {validationError}
-      </p>
     </div>
   );
 }
