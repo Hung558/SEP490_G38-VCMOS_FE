@@ -88,14 +88,12 @@ export interface CageCreatePayload extends CagePosition {
   label: string;
   size: CageSize;
   maxWeightKg?: number | null;
-  status?: CageStatus;
 }
 
 export interface CageUpdatePayload extends Partial<CagePosition> {
   label?: string;
   size?: CageSize;
   maxWeightKg?: number | null;
-  status?: CageStatus;
 }
 
 export type CageFormValues = CageUpdatePayload;
