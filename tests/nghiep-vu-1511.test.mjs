@@ -259,7 +259,8 @@ test('pet timeline: one milestone per visit with its latest status and SOAP reco
       date: '2026-11-10',
       isOnline: false,
       derivedStatus: 'Done',
-      intake: { symptoms: 'Bỏ ăn', initialCondition: 'Mệt' },
+      // Walk-in: the receptionist's note is the only text (BE 30/11 dropped intake)
+      note: ' Bỏ ăn ',
     },
     {
       _id: 'o1',
@@ -321,7 +322,7 @@ test('pet timeline: one milestone per visit with its latest status and SOAP reco
   );
   assert.deepEqual(milestones[0].services, ['Khám tổng quát', 'Tắm']);
   assert.equal(milestones[0].note, 'Bé ho');
-  assert.equal(milestones[1].symptoms, 'Bỏ ăn');
+  assert.equal(milestones[1].note, 'Bỏ ăn');
   assert.deepEqual(buildPetMilestones(null), []);
 
   assert.deepEqual(getActiveVisitRange(notes), {

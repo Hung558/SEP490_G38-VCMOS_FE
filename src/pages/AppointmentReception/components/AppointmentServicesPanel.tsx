@@ -20,7 +20,6 @@ import { toast } from 'sonner';
 import MedicalRecordModal from '@/components/medical/MedicalRecordModal';
 import CancelReasonModal from '@/components/appointment/CancelReasonModal';
 import { isMedicalServiceCategory } from '@/services/MedicalRecordService';
-import { readReceptionIntake } from '@/services/AppointmentOrderService';
 import type {
   OnlineAppointmentService,
   StaffAppointment,
@@ -46,10 +45,8 @@ import {
 } from '@/services/AppointmentOrderService';
 import StaffService, {
   formatStaffOption,
-  getRequiredStaffRole,
   getServiceStaffRole,
 } from '@/services/StaffService';
-import { pickSpecialtyAssignment } from '@/services/StaffService/specialty';
 import ServiceService, {
   serviceCategoryLabels,
 } from '@/services/ServiceService';
@@ -59,7 +56,6 @@ import type {
 } from '@/services/ServiceService';
 import { getRoleLabel } from '@/constants/roles';
 import { OrderServiceCard } from './styles';
-import { isReceptionSpecialtyRoutingEnabled } from './receptionIntakeFeature';
 
 import BookingServiceGroupFilter from '@/components/booking/BookingServiceGroupFilter';
 import {
@@ -72,25 +68,6 @@ const { Text } = Typography;
 
 // SRS MSG23
 const MSG23 = 'Hiện không có nhân viên nào rảnh cho dịch vụ này.';
-
-const usesSpecialtyRouting = (item: OnlineAppointmentService) =>
-  isReceptionSpecialtyRoutingEnabled &&
-  getRequiredStaffRole(getServiceRefCategory(item.serviceId)) ===
-    'Veterinarian';
-
-const getSpecialtyStatus = (
-  routing: ReturnType<typeof pickSpecialtyAssignment>,
-  selectedSpecialty?: string
-): string | undefined => {
-  if (!routing.hasVeterinarians) return MSG23;
-  if (routing.specialties.length === 0) {
-    return 'Danh sách bác sĩ chưa có thông tin chuyên môn.';
-  }
-  if (!selectedSpecialty)
-    return 'Chọn chuyên môn của ca khám trước khi chọn bác sĩ.';
-  if (routing.staff.length === 0)
-    return 'Không có bác sĩ phù hợp với chuyên môn đã chọn.';
-};
 
 const isAbort = (err: unknown) =>
   axios.isCancel(err) ||
@@ -126,7 +103,6 @@ const AppointmentServicesPanel = ({
   const [staffError, setStaffError] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [selectedStaffId, setSelectedStaffId] = useState<string>();
-  const [selectedSpecialty, setSelectedSpecialty] = useState<string>();
   const [savingId, setSavingId] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
 
@@ -151,12 +127,6 @@ const AppointmentServicesPanel = ({
   const orderId = appointment._id;
   const orderStatus = appointment.derivedStatus;
   const orderBlockReason = getAssignStaffBlockReason(undefined, orderStatus);
-  const hasIntake =
-    isReceptionSpecialtyRoutingEnabled &&
-    Boolean(readReceptionIntake(appointment.intake));
-  const specialtyAssignment = isReceptionSpecialtyRoutingEnabled
-    ? pickSpecialtyAssignment(staff, staff, selectedSpecialty)
-    : undefined;
 
   const handleConfirmCancelService = async (reason: string) => {
     if (
@@ -258,12 +228,7 @@ const AppointmentServicesPanel = ({
 
   const startEditing = (item: OnlineAppointmentService) => {
     setEditingId(item._id);
-    setSelectedSpecialty(undefined);
-    setSelectedStaffId(
-      usesSpecialtyRouting(item)
-        ? undefined
-        : getStaffRefId(item.assignedStaffId)
-    );
+    setSelectedStaffId(getStaffRefId(item.assignedStaffId));
     loadStaffFor(item);
   };
 
@@ -271,7 +236,6 @@ const AppointmentServicesPanel = ({
     staffAbortRef.current?.abort();
     setEditingId(null);
     setSelectedStaffId(undefined);
-    setSelectedSpecialty(undefined);
     setStaffLoading(false);
   };
 
@@ -387,11 +351,7 @@ const AppointmentServicesPanel = ({
     ) {
       return;
     }
-    const eligibleStaff = usesSpecialtyRouting(item)
-      ? hasIntake && specialtyAssignment?.staff
-      : staff;
-    if (!eligibleStaff || !eligibleStaff.some(person => person._id === staffId))
-      return;
+    if (!staff.some(person => person._id === staffId)) return;
     setSavingId(item._id);
     try {
       const res = await AppointmentServiceService.assignStaff(
@@ -432,17 +392,6 @@ const AppointmentServicesPanel = ({
       );
     }
     const currentStaffId = getStaffRefId(item.assignedStaffId);
-    const specialtyRouting = usesSpecialtyRouting(item)
-      ? specialtyAssignment
-      : undefined;
-
-    if (specialtyRouting && !hasIntake) {
-      return (
-        <Text type="warning" style={{ display: 'block', marginTop: 6 }}>
-          Cần có phiếu tiếp nhận đã lưu để phân công hoặc chuyển ca khám.
-        </Text>
-      );
-    }
 
     if (editingId === item._id) {
       // The BE filtered by the service's own role; the category is for the label
@@ -453,44 +402,15 @@ const AppointmentServicesPanel = ({
           requiredRole: (item.serviceId as { requiredRole?: string | null })
             ?.requiredRole,
         });
-      const options = specialtyRouting ? specialtyRouting.staff : staff;
-      const specialtyStatus = specialtyRouting
-        ? getSpecialtyStatus(specialtyRouting, selectedSpecialty)
-        : undefined;
       const eligibleSelection =
         !staffLoading &&
         !staffError &&
-        options.some(s => s._id === selectedStaffId);
+        staff.some(s => s._id === selectedStaffId);
       return (
         <>
-          {specialtyRouting && (
-            <div className="assign-row">
-              <Select
-                autoFocus
-                aria-label="Chuyên môn của ca khám"
-                placeholder="Chọn chuyên môn của ca khám"
-                showSearch
-                allowClear
-                optionFilterProp="label"
-                value={selectedSpecialty}
-                loading={staffLoading}
-                disabled={
-                  staffLoading ||
-                  staffError ||
-                  savingId === item._id ||
-                  specialtyRouting.specialties.length === 0
-                }
-                onChange={value => {
-                  setSelectedSpecialty(value);
-                  setSelectedStaffId(undefined);
-                }}
-                options={specialtyRouting.specialties}
-              />
-            </div>
-          )}
           <div className="assign-row">
             <Select
-              autoFocus={!specialtyRouting}
+              autoFocus
               aria-label={
                 role === 'Groomer'
                   ? 'Nhân viên spa phụ trách'
@@ -503,18 +423,15 @@ const AppointmentServicesPanel = ({
               disabled={
                 staffLoading ||
                 staffError ||
-                (Boolean(specialtyRouting) && !selectedSpecialty) ||
-                options.length === 0 ||
+                staff.length === 0 ||
                 savingId === item._id
               }
               onChange={setSelectedStaffId}
               placeholder={
                 role === 'Groomer' ? 'Chọn nhân viên spa' : 'Chọn bác sĩ thú y'
               }
-              notFoundContent={
-                staffLoading ? 'Đang tải...' : (specialtyStatus ?? MSG23)
-              }
-              options={options.map(s => ({
+              notFoundContent={staffLoading ? 'Đang tải...' : MSG23}
+              options={staff.map(s => ({
                 value: s._id,
                 label: formatStaffOption(s),
               }))}
@@ -539,14 +456,11 @@ const AppointmentServicesPanel = ({
               Không tải được danh sách nhân sự.
             </Text>
           )}
-          {!staffLoading &&
-            !staffError &&
-            (specialtyStatus ||
-              (!specialtyRouting && options.length === 0)) && (
-              <Text type="warning" style={{ display: 'block', marginTop: 6 }}>
-                {specialtyStatus ?? MSG23}
-              </Text>
-            )}
+          {!staffLoading && !staffError && staff.length === 0 && (
+            <Text type="warning" style={{ display: 'block', marginTop: 6 }}>
+              {MSG23}
+            </Text>
+          )}
         </>
       );
     }

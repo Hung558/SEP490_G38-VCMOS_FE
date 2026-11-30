@@ -3,11 +3,7 @@ import type {
   WalkInPetInfo,
   WalkInServiceItem,
 } from '../../types/api/walk-in.api';
-import type {
-  ReceptionCageSelection,
-  ReceptionIntake,
-} from '../../types/api/appointment.api';
-import { buildCheckInPayload } from '../AppointmentOrderService/intake.ts';
+import type { ReceptionCageSelection } from '../../types/api/appointment.api';
 import { buildReceptionCageSelection } from '../AppointmentOrderService/helpers.ts';
 
 // Giới hạn theo BE (walkIn.validator.js). Thú cưng theo SRS chặt hơn BE: tên ≤ 50, ghi chú ≤ 500
@@ -46,7 +42,6 @@ export interface WalkInFormValues extends ReceptionCageSelection {
   };
   services?: WalkInServiceRow[];
   note?: string;
-  intake?: ReceptionIntake;
 }
 
 const trimmed = (value?: string | null): string =>
@@ -136,8 +131,6 @@ export const buildWalkInPayload = (
 
   const note = trimmed(values.note);
   if (note) payload.note = note;
-  const checkIn = buildCheckInPayload(values.intake);
-  if (checkIn) payload.intake = checkIn.intake;
 
   return payload;
 };
@@ -154,8 +147,6 @@ export const toWalkInFieldPath = (key: string): (string | number)[] | null => {
     key
   );
   if (pet) return ['petInfo', pet[1]];
-  const intake = /^intake\.(symptoms|initialCondition)$/.exec(key);
-  if (intake) return ['intake', intake[1]];
   if (
     [
       'phone',

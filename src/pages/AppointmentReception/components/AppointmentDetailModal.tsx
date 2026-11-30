@@ -1,17 +1,15 @@
-import { Descriptions, Modal, Tag, Typography } from 'antd';
+import { Button, Descriptions, Modal, Space, Tag, Typography } from 'antd';
+import { CalendarOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import type { StaffAppointment } from '@/types';
-import ReceptionIntakeDetails from '@/components/appointment/ReceptionIntakeDetails';
 import {
   getAppointmentOwnerName,
   getAppointmentOwnerPhone,
   getAppointmentPetName,
   getAppointmentStatusColor,
   getOrderStatusText,
-  readReceptionIntake,
 } from '@/services/AppointmentOrderService';
 import AppointmentServicesPanel from './AppointmentServicesPanel';
-import { isReceptionIntakeEnabled } from './receptionIntakeFeature';
 import { INPATIENT_STAY_LABEL } from '@/services/PetTimelineService';
 
 const { Text } = Typography;
@@ -24,6 +22,8 @@ interface AppointmentDetailModalProps {
   onClose: () => void;
   onUpdated?: () => void;
   onCancelAppointment?: (appointment: StaffAppointment) => void;
+  /** DL1: move a Booked order to another day or time (Receptionist) */
+  onReschedule?: (appointment: StaffAppointment) => void;
   serviceRefreshTrigger?: number;
   /** The vet admitted the pet for this order and has not discharged it yet */
   admitted?: boolean;
@@ -36,11 +36,15 @@ const AppointmentDetailModal = ({
   onClose,
   onUpdated,
   onCancelAppointment,
+  onReschedule,
   serviceRefreshTrigger,
   admitted = false,
 }: AppointmentDetailModalProps) => {
   if (!appointment) return null;
-  const intake = readReceptionIntake(appointment.intake);
+  const canReschedule =
+    canAssignStaff &&
+    Boolean(onReschedule) &&
+    appointment.derivedStatus === 'Booked';
 
   return (
     <Modal
@@ -64,9 +68,24 @@ const AppointmentDetailModal = ({
         </Descriptions.Item>
 
         <Descriptions.Item label="Ngày hẹn">
-          {appointment.date
-            ? dayjs(appointment.date).format('DD/MM/YYYY')
-            : '-'}
+          <Space size={8} wrap>
+            <span>
+              {appointment.date
+                ? dayjs(appointment.date).format('DD/MM/YYYY')
+                : '-'}
+            </span>
+            {canReschedule && (
+              <Button
+                type="link"
+                size="small"
+                icon={<CalendarOutlined />}
+                style={{ padding: 0 }}
+                onClick={() => onReschedule?.(appointment)}
+              >
+                Đổi lịch
+              </Button>
+            )}
+          </Space>
         </Descriptions.Item>
 
         {(appointment.slotStart || appointment.slotEnd) && (
@@ -154,12 +173,6 @@ const AppointmentDetailModal = ({
             : '-'}
         </Descriptions.Item>
       </Descriptions>
-
-      {(intake || isReceptionIntakeEnabled) && (
-        <div style={{ marginTop: 16 }}>
-          <ReceptionIntakeDetails intake={intake} />
-        </div>
-      )}
 
       <AppointmentServicesPanel
         key={appointment._id}

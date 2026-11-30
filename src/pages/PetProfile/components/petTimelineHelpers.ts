@@ -26,7 +26,6 @@ export interface PetMilestone {
   statusText: string;
   active: boolean;
   note?: string;
-  symptoms?: string;
   /** Service names in visit order, when the owner's order list has them */
   services: string[];
   /** Medical records (SOAP) of this visit */
@@ -74,7 +73,6 @@ export const buildPetMilestones = (
         : getAppointmentStatusLabel(status),
       active: isActiveVisit(status),
       note: note.note?.trim() || undefined,
-      symptoms: note.intake?.symptoms?.trim() || undefined,
       services,
       recordIds: [...(recordsByCode.get(note.code) || [])],
     };

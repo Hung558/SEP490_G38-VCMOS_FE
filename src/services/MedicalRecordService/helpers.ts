@@ -56,8 +56,8 @@ export const MSG_SOAP_REQUIRED =
   'Vui lòng nhập đủ 3 phần O - A - P trước khi hoàn tất ca khám.';
 
 /**
- * Chữ S do BE tự điền từ triệu chứng ở phiếu tiếp nhận, không có thì từ ghi chú
- * khách để lại khi đặt lịch, rồi khóa lại (BE f19060f). Bác sĩ chỉ đọc.
+ * Chữ S do BE tự điền từ ghi chú của lịch hẹn (khách ghi khi đặt lịch, hoặc lễ
+ * tân ghi khi tiếp nhận vãng lai), rồi khóa lại (BE 04d3d72). Bác sĩ chỉ đọc.
  */
 export const SOAP_LOCKED_FIELD: SoapFieldKey = 'subjectiveNote';
 

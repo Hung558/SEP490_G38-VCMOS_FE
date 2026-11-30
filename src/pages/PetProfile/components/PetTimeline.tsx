@@ -458,18 +458,6 @@ const Milestone = ({
         {item.note}
       </Paragraph>
     )}
-    {item.intake?.symptoms && (
-      <Paragraph style={{ margin: 0 }}>
-        <Text strong>Triệu chứng khi tiếp nhận: </Text>
-        {item.intake.symptoms}
-      </Paragraph>
-    )}
-    {item.intake?.initialCondition && (
-      <Paragraph style={{ margin: 0 }}>
-        <Text strong>Tình trạng ban đầu: </Text>
-        {item.intake.initialCondition}
-      </Paragraph>
-    )}
     {item.cancelReason && (
       <Paragraph style={{ margin: 0 }}>
         <Text strong>Lý do hủy: </Text>

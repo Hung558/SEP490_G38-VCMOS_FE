@@ -172,17 +172,16 @@ test('walk-in carries a true isolation flag only with a selected cage', () => {
   ]);
 });
 
-test('walk-in intake is optional and independent of note, pet and customer mode', () => {
+test('walk-in never sends intake (BE 30/11 dropped it); the note carries the symptoms', () => {
   const base = {
     phone: '0988111222',
     services: [{ serviceId: SVC_EXAM }],
-    note: ' Nhắc gọi lại ',
+    note: ' Ho nhẹ, bỏ ăn ',
   };
-  const fields = {
+  const stale = {
     symptoms: ' Ho nhẹ ',
     initialCondition: '\nTỉnh táo ',
     recordedBy: VET,
-    recordedAt: '2026-11-13T02:00:00Z',
   };
   for (const mode of [
     { isNewCustomer: false, petMode: 'existing', petId: PET },
@@ -195,22 +194,10 @@ test('walk-in intake is optional and independent of note, pet and customer mode'
     },
   ]) {
     const values = { ...base, ...mode };
-    assert.equal('intake' in walkIn.buildWalkInPayload(values), false);
-    const result = walkIn.buildWalkInPayload({ ...values, intake: fields });
-    assert.deepEqual(result.intake, {
-      symptoms: 'Ho nhẹ',
-      initialCondition: 'Tỉnh táo',
-    });
-    assert.equal(result.note, 'Nhắc gọi lại');
-    for (const invalid of [
-      null,
-      {},
-      { ...fields, symptoms: ' ' },
-      { ...fields, initialCondition: 'a'.repeat(501) },
-    ]) {
-      assert.throws(() =>
-        walkIn.buildWalkInPayload({ ...values, intake: invalid })
-      );
+    for (const intake of [undefined, null, stale]) {
+      const result = walkIn.buildWalkInPayload({ ...values, intake });
+      assert.equal('intake' in result, false);
+      assert.equal(result.note, 'Ho nhẹ, bỏ ăn');
     }
   }
 });
@@ -222,14 +209,6 @@ test('toWalkInFieldPath maps BE error keys onto the form fields', () => {
     'name',
   ]);
   assert.deepEqual(walkIn.toWalkInFieldPath('petInfo.dob'), ['petInfo', 'dob']);
-  assert.deepEqual(walkIn.toWalkInFieldPath('intake.symptoms'), [
-    'intake',
-    'symptoms',
-  ]);
-  assert.deepEqual(walkIn.toWalkInFieldPath('intake.initialCondition'), [
-    'intake',
-    'initialCondition',
-  ]);
   assert.deepEqual(walkIn.toWalkInFieldPath('services[1].assignedStaffId'), [
     'services',
     1,
@@ -242,8 +221,10 @@ test('toWalkInFieldPath maps BE error keys onto the form fields', () => {
     'services[0]',
     'body',
     'petInfo',
+    // The form has no intake fields any more (BE 30/11)
     'intake',
-    'intake.recordedBy',
+    'intake.symptoms',
+    'intake.initialCondition',
   ]) {
     assert.equal(walkIn.toWalkInFieldPath(key), null, key);
   }
@@ -476,4 +457,18 @@ test('clinical staff choices show names without account codes', () => {
     staff.formatStaffOption({ fullName: 'Nguyễn Minh Anh' }),
     'Nguyễn Minh Anh'
   );
+});
+
+test('the walk-in form has no pet notes field (removed 30/11 on request)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const modal = readFileSync(
+    new URL(
+      '../src/pages/AppointmentReception/components/WalkInModal.tsx',
+      import.meta.url
+    ),
+    'utf8'
+  );
+  assert.doesNotMatch(modal, /Ghi chú về thú cưng|\['petInfo', 'notes'\]/);
+  // The visit note stays: it is what fills the vet's S
+  assert.match(modal, /name="note"\s+label="Triệu chứng ban đầu \/ ghi chú"/);
 });

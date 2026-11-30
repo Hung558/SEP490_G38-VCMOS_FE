@@ -224,7 +224,7 @@ export const useAssignedSubtasks = ({
           footer={null}
           onCancel={() => setDetail(undefined)}
         >
-          <SubtaskDetailLoader key={detail._id} id={detail._id} showIntake />
+          <SubtaskDetailLoader key={detail._id} id={detail._id} showOrderNote />
         </Modal>
       )}
     </>

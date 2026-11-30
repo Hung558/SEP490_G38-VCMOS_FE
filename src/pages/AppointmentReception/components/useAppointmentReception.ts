@@ -11,6 +11,7 @@ import type {
   CheckInAppointmentPayload,
   CreateCageAssignmentPayload,
   CreateWalkInBookingResult,
+  RescheduleAppointmentPayload,
   StaffAppointment,
 } from '@/types';
 import AppointmentOrderService, {
@@ -18,8 +19,10 @@ import AppointmentOrderService, {
   getReservedCage,
   isReceptionCageError,
   isEarlyAppointmentCheckIn,
-  readReceptionIntake,
+  isSameDayBookingConflict,
 } from '@/services/AppointmentOrderService';
+import { describeRescheduleResult } from './rescheduleHelpers';
+import type { RescheduleConfirmResult } from './RescheduleModal';
 import CageAssignmentService from '@/services/CageAssignmentService';
 import { useActiveCageAssignments } from './useActiveCageAssignments';
 import { useCageAvailability } from './useCageAvailability';
@@ -159,6 +162,12 @@ export const useAppointmentReception = () => {
   );
   const [cancelSubmitting, setCancelSubmitting] = useState(false);
   const [serviceRefreshTrigger, setServiceRefreshTrigger] = useState(0);
+
+  // Reschedule (Receptionist, Booked orders only, BE 30/11)
+  const [rescheduleTarget, setRescheduleTarget] =
+    useState<StaffAppointment | null>(null);
+  const [rescheduleSubmitting, setRescheduleSubmitting] = useState(false);
+  const reschedulePendingRef = useRef(false);
 
   // Cage detail ("Xem chuồng") and per-row cage assignment (Receptionist only)
   const [selectedAssignment, setSelectedAssignment] =
@@ -419,7 +428,6 @@ export const useAppointmentReception = () => {
         checkInTarget._id,
         values
       );
-      const savedIntake = readReceptionIntake(res.data?.intake);
       const savedCage = res.data?.cageAssignment;
       // Without a choice the BE places the pet in the cage reserved at booking
       const expectedCageId =
@@ -434,17 +442,11 @@ export const useAppointmentReception = () => {
       if (cageConfirmed) {
         recordActiveCage(savedCage);
       }
-      if (values.intake && !savedIntake) {
-        // The order may already be checked in, so refresh rather than resubmitting.
-        toast.warning(
-          'Không xác nhận được phiếu tiếp nhận đã lưu. Vui lòng kiểm tra lại lịch hẹn.'
-        );
-      }
       if (values.cageId && !cageConfirmed) {
         toast.warning(
           'Đã tiếp nhận lịch hẹn nhưng chưa xác nhận phân chuồng. Vui lòng kiểm tra lại.'
         );
-      } else if (!values.intake || savedIntake) {
+      } else {
         toast.success(res.message || 'Tiếp nhận lịch hẹn thành công');
       }
       setCheckInOpen(false);
@@ -463,13 +465,6 @@ export const useAppointmentReception = () => {
             fieldErrors.cageId || fieldErrors.requiresIsolation || message,
           fieldErrors,
         };
-      }
-      if (
-        status === 400 &&
-        (fieldErrors['intake.symptoms'] ||
-          fieldErrors['intake.initialCondition'])
-      ) {
-        return { fieldErrors };
       }
       toast.error(message);
       // If 409 conflict or 404 not found, refresh page to reflect server reality
@@ -531,6 +526,79 @@ export const useAppointmentReception = () => {
       }
     } finally {
       setCancelSubmitting(false);
+    }
+  };
+
+  // Reschedule Actions (Receptionist only): a Booked order to another day or time
+  const openReschedule = (appointment: StaffAppointment) => {
+    if (!isReceptionist || appointment.derivedStatus !== 'Booked') return;
+    setRescheduleTarget(appointment);
+  };
+
+  const closeReschedule = () => {
+    if (reschedulePendingRef.current) return;
+    setRescheduleTarget(null);
+  };
+
+  const finishReschedule = (orderId: string) => {
+    setRescheduleTarget(null);
+    refreshAppointmentList();
+    // The open detail shows the services' new times too
+    if (selectedAppointmentRef.current?._id === orderId) {
+      setServiceRefreshTrigger(count => count + 1);
+    }
+  };
+
+  const confirmReschedule = async (
+    payload: RescheduleAppointmentPayload
+  ): Promise<RescheduleConfirmResult | undefined> => {
+    const target = rescheduleTarget;
+    if (!target || !isReceptionist || reschedulePendingRef.current) return;
+
+    reschedulePendingRef.current = true;
+    setRescheduleSubmitting(true);
+    try {
+      const res = await AppointmentOrderService.rescheduleAppointment(
+        target._id,
+        payload
+      );
+      const result = describeRescheduleResult(target, {
+        ...payload,
+        reservedCageId: res.data?.reservedCageId,
+      });
+      const title = res.message || 'Đổi lịch hẹn thành công';
+      if (result.cageWarning) {
+        toast.warning(title, {
+          description: `${result.text} ${result.cageWarning}`,
+        });
+      } else {
+        toast.success(title, { description: result.text });
+      }
+      finishReschedule(target._id);
+    } catch (err: unknown) {
+      const { message, status, fieldErrors } = extractApiError(
+        err,
+        'Đổi lịch hẹn thất bại'
+      );
+      // The pet has another active order that day: pick another day
+      if (isSameDayBookingConflict(status, message)) {
+        return { dateError: message };
+      }
+      if (
+        status === 400 &&
+        (fieldErrors.date || fieldErrors.slotStart || fieldErrors.slotEnd)
+      ) {
+        return {
+          dateError: fieldErrors.date,
+          slotError: fieldErrors.slotStart || fieldErrors.slotEnd,
+        };
+      }
+      toast.error(message);
+      // Checked in, cancelled or gone meanwhile: show what the server has
+      if (status === 409 || status === 404) finishReschedule(target._id);
+    } finally {
+      reschedulePendingRef.current = false;
+      setRescheduleSubmitting(false);
     }
   };
 
@@ -714,6 +782,12 @@ export const useAppointmentReception = () => {
     openCancel,
     closeCancel,
     confirmCancel,
+    // Reschedule (Receptionist)
+    rescheduleTarget,
+    rescheduleSubmitting,
+    openReschedule,
+    closeReschedule,
+    confirmReschedule,
     // Cage detail and per-row cage assignment
     selectedAssignment,
     assignmentDetailOpen,

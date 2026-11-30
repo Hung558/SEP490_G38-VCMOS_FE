@@ -43,14 +43,10 @@ import MedicalRecordService, {
   isMedicalRecordLocked,
 } from '@/services/MedicalRecordService';
 import ProductService, { type Product } from '@/services/ProductService';
-import {
-  getAppointmentStatusLabel,
-  readReceptionIntake,
-} from '@/services/AppointmentOrderService';
+import { getAppointmentStatusLabel } from '@/services/AppointmentOrderService';
 import { describeWalkInPet } from '@/services/WalkInService';
 import MedicalRecordView from '@/components/medical/MedicalRecordView';
 import PetTimeline from '@/pages/PetProfile/components/PetTimeline';
-import ReceptionIntakeDetails from '@/components/appointment/ReceptionIntakeDetails';
 import {
   PageHeader,
   PageWrapper,
@@ -299,9 +295,6 @@ const ExamRecordCase = ({
   const recordOrderRef = record ? getRecordServiceRef(record)?.orderId : null;
   const recordOrder =
     typeof recordOrderRef === 'object' ? recordOrderRef : null;
-  const intake =
-    readReceptionIntake(recordOrder?.intake) ??
-    readReceptionIntake(order?.intake);
   const appointmentNote = recordOrder?.note ?? order?.note;
   const status = item.status as AppointmentServiceStatus;
   // Nghiệp vụ 5: a running exam reads "Đang khám"
@@ -510,11 +503,6 @@ const ExamRecordCase = ({
           </Descriptions.Item>
         </Descriptions>
 
-        {intake && (
-          <div style={{ marginBottom: 16 }}>
-            <ReceptionIntakeDetails intake={intake} />
-          </div>
-        )}
         {status === 'Done' && order?.derivedStatus === 'InProgress' && (
           <Alert
             type="info"

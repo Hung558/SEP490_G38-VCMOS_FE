@@ -6,6 +6,7 @@ import {
   apiStaffAppointments,
   apiCheckInAppointment,
   apiCancelAppointment,
+  apiRescheduleAppointment,
 } from './urls';
 import {
   buildBookingPayload,
@@ -25,6 +26,8 @@ import type {
   ListStaffAppointmentsParams,
   ListStaffAppointmentsResponse,
   OnlineBookingDetailResponse,
+  RescheduleAppointmentPayload,
+  RescheduleAppointmentResponse,
 } from '@/types';
 
 /**
@@ -84,7 +87,7 @@ const listStaffAppointments = (
 /**
  * Tiếp nhận / check-in lịch hẹn (dành riêng cho Receptionist, Booked -> CheckedIn)
  * PATCH /api/appointment-orders/:id/check-in
- * Phiếu tiếp nhận và chuồng tùy chọn được gửi trong cùng yêu cầu.
+ * Chuồng và người phụ trách từng dịch vụ (tùy chọn) được gửi trong cùng yêu cầu.
  */
 const checkInAppointment = async (
   id: string,
@@ -108,16 +111,30 @@ const cancelAppointment = (
   });
 };
 
+/**
+ * Lễ tân đổi ngày, giờ của lịch hẹn còn Booked (BE 30/11)
+ * PATCH /api/appointment-orders/:id/reschedule
+ */
+const rescheduleAppointment = (
+  id: string,
+  payload: RescheduleAppointmentPayload
+): Promise<RescheduleAppointmentResponse> =>
+  api.patch(apiRescheduleAppointment(id), {
+    date: payload.date,
+    slotStart: payload.slotStart,
+    slotEnd: payload.slotEnd,
+  });
+
 const AppointmentOrderService = {
   createOnlineBooking,
   listMyOnlineBookings,
   getMyOnlineBookingById,
   listStaffAppointments,
   checkInAppointment,
+  rescheduleAppointment,
   cancelAppointment,
 };
 
 export * from './urls';
 export * from './helpers';
-export * from './intake';
 export default AppointmentOrderService;

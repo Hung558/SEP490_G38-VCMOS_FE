@@ -1,4 +1,4 @@
-import type { ClinicalStaffRole, ReceptionIntake } from '@/types';
+import type { ClinicalStaffRole } from '@/types';
 
 export type SubtaskStatus = 'Pending' | 'InProgress' | 'Completed';
 type Ref<T> = string | ({ _id: string } & T) | null;
@@ -15,7 +15,6 @@ export interface SubtaskRequest {
       code?: string;
       date?: string;
       note?: string;
-      intake?: ReceptionIntake | null;
       petId?: Ref<{ name?: string }>;
     }>;
     serviceId?: Ref<{ name?: string }>;

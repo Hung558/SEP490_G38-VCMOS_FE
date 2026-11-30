@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { Alert, Button, Descriptions, Image, Skeleton, Typography } from 'antd';
 import dayjs from 'dayjs';
 import { extractApiError } from '@/services/AppointmentServiceService';
-import { readReceptionIntake } from '@/services/AppointmentOrderService';
 import SubtaskRequestService, {
   populated,
   safeSubtaskImageUrl,
@@ -13,13 +12,12 @@ const { Paragraph } = Typography;
 
 export const SubtaskDetails = ({
   task,
-  showIntake = false,
+  showOrderNote = false,
 }: {
   task: SubtaskRequest;
-  showIntake?: boolean;
+  showOrderNote?: boolean;
 }) => {
   const order = populated(populated(task.appointmentServiceId)?.orderId);
-  const intake = showIntake ? readReceptionIntake(order?.intake) : undefined;
   const image = safeSubtaskImageUrl(task.resultImageUrl);
   return (
     <Descriptions size="small" column={1} bordered>
@@ -28,15 +26,9 @@ export const SubtaskDetails = ({
           {task.instructions || 'Không có'}
         </Paragraph>
       </Descriptions.Item>
-      {showIntake && order?.note && (
+      {showOrderNote && order?.note && (
         <Descriptions.Item label="Ghi chú lịch hẹn">
           {order.note}
-        </Descriptions.Item>
-      )}
-      {intake && (
-        <Descriptions.Item label="Phiếu tiếp nhận">
-          <div>Triệu chứng: {intake.symptoms}</div>
-          <div>Tình trạng ban đầu: {intake.initialCondition}</div>
         </Descriptions.Item>
       )}
       {task.status === 'Completed' && (
@@ -69,10 +61,10 @@ export const SubtaskDetails = ({
 
 export const SubtaskDetailLoader = ({
   id,
-  showIntake,
+  showOrderNote,
 }: {
   id: string;
-  showIntake?: boolean;
+  showOrderNote?: boolean;
 }) => {
   const [task, setTask] = useState<SubtaskRequest>();
   const [error, setError] = useState<string>();
@@ -112,7 +104,7 @@ export const SubtaskDetailLoader = ({
       />
     );
   return task ? (
-    <SubtaskDetails task={task} showIntake={showIntake} />
+    <SubtaskDetails task={task} showOrderNote={showOrderNote} />
   ) : (
     <Skeleton active />
   );

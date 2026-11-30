@@ -5,7 +5,7 @@ import type {
   StaffAppointment,
 } from '../../../types/api/appointment.api.ts';
 
-type SortField = 'checkedInAt' | 'updatedAt' | 'cancelledAt';
+type SortField = 'checkedInAt' | 'updatedAt' | 'cancelledAt' | 'endedAt';
 
 export const getReceptionSortField = (
   status?: AppointmentStatus
@@ -13,8 +13,10 @@ export const getReceptionSortField = (
   switch (status) {
     case 'CheckedIn':
       return 'checkedInAt';
-    case 'InProgress':
     case 'Done':
+      // BE 30/11 stamps the moment an order becomes Done
+      return 'endedAt';
+    case 'InProgress':
     case 'Overdue':
       return 'updatedAt';
     case 'Cancelled':
@@ -30,6 +32,14 @@ const timestamp = (value: string | null | undefined): number => {
   return Number.isFinite(parsed) ? parsed : -Infinity;
 };
 
+const sortTime = (item: StaffAppointment, field: SortField): number => {
+  const value = timestamp(item[field]);
+  // Orders finished before the BE added endedAt have none: keep the old updatedAt
+  return value === -Infinity && field === 'endedAt'
+    ? timestamp(item.updatedAt)
+    : value;
+};
+
 export const sortReceptionAppointments = (
   items: readonly StaffAppointment[],
   status?: AppointmentStatus
@@ -38,8 +48,8 @@ export const sortReceptionAppointments = (
   if (!field) return [...items];
   // Stable ties preserve API order. Missing/invalid timestamps go last, never "now".
   return [...items].sort((a, b) => {
-    const left = timestamp(a[field]);
-    const right = timestamp(b[field]);
+    const left = sortTime(a, field);
+    const right = sortTime(b, field);
     return left === right ? 0 : left > right ? -1 : 1;
   });
 };

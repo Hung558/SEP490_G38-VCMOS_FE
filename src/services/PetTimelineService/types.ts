@@ -157,7 +157,6 @@ export interface PetTimelineMilestone {
   statusLabel: string;
   checkedInAt?: string | null;
   note?: string | null;
-  intake?: { symptoms?: string; initialCondition?: string } | null;
   cancelReason?: string | null;
   cancelledAt?: string | null;
   categories: string[];

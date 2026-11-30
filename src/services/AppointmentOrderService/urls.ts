@@ -7,3 +7,5 @@ export const apiCheckInAppointment = (id: string) =>
   `/appointment-orders/${id}/check-in`;
 export const apiCancelAppointment = (id: string) =>
   `/appointment-orders/${id}/cancel`;
+export const apiRescheduleAppointment = (id: string) =>
+  `/appointment-orders/${id}/reschedule`;
