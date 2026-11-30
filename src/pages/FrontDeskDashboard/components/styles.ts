@@ -69,12 +69,6 @@ export const ActionTile = styled.button<{ $primary?: boolean }>`
     color: ${p => (p.$primary ? '#ffffff' : VIZ.accent)};
   }
 
-  .arrow {
-    margin-left: auto;
-    opacity: 0.6;
-    font-size: 12px;
-  }
-
   &:hover {
     border-color: ${VIZ.accent};
     background: ${p => (p.$primary ? VIZ.accentStrong : VIZ.accentWash)};
