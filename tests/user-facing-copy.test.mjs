@@ -82,13 +82,13 @@ test('owner dashboard navigation tabs use plain text labels', () => {
   assert.ok(!source.includes(`{ key: 'journey', label: 'Hành trình của bé' }`));
 });
 
-test('booking card title has no decorative emoji', () => {
+test('booking dialog title has no decorative emoji', () => {
   const source = readFileSync(
     new URL('../src/pages/Dashboard/index.tsx', import.meta.url),
     'utf8'
   );
-  assert.match(source, /title="Đặt lịch khám mới"/);
-  assert.doesNotMatch(source, /📝 Đặt lịch khám mới/);
+  assert.match(source, /title="Đặt lịch khám"/);
+  assert.doesNotMatch(source, /📝 Đặt lịch khám/);
 });
 
 test('dashboard section headings have no decorative emoji', () => {

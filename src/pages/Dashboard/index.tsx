@@ -20,6 +20,7 @@ import {
   Select,
   Alert,
   Tabs,
+  Modal,
 } from 'antd';
 import {
   CalendarOutlined,
@@ -101,6 +102,28 @@ const DashboardWrapper = styled.div`
     margin-bottom: 24px;
     flex-wrap: wrap;
     gap: 16px;
+  }
+
+  .dashboard-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+
+    @media (max-width: 640px) {
+      width: 100%;
+
+      > button {
+        flex: 1 1 160px;
+      }
+    }
+  }
+`;
+
+const BookingModal = styled(Modal)`
+  .ant-modal-body {
+    max-height: 70dvh;
+    overflow-y: auto;
+    scrollbar-gutter: stable;
   }
 `;
 
@@ -184,7 +207,7 @@ const DashboardPage: React.FC = () => {
   const navigate = useNavigate();
 
   // Tabs (file 2): the active one lives in ?tab= so a reload or a link from
-  // another page lands on it; ?book= opens the booking form in "Quản lí lịch đặt"
+  // another page lands on it; ?book= opens the booking modal
   const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
   const activeTab = parseDashboardTab(searchParams.get('tab'));
@@ -222,9 +245,8 @@ const DashboardPage: React.FC = () => {
   const openBooking = useCallback(
     (petId?: string, note?: string, serviceIds?: string[]) => {
       setBooking({ key: Date.now(), petId, note, serviceIds });
-      setTab('appointments');
     },
-    [setTab]
+    []
   );
 
   useEffect(() => {
@@ -235,8 +257,10 @@ const DashboardPage: React.FC = () => {
         bookingNote || undefined,
         serviceIds.length > 0 ? serviceIds : undefined
       );
+      // Consume the link once so closing/reloading does not reopen the modal.
+      setTab(activeTab);
     }
-  }, [bookParam, serviceParam, bookingNote, openBooking]);
+  }, [bookParam, serviceParam, bookingNote, openBooking, activeTab, setTab]);
 
   // The AI check was a tab here until 24/11; old ?tab=ai links go to its page
   const legacyAiTab = searchParams.get('tab') === 'ai';
@@ -961,7 +985,26 @@ const DashboardPage: React.FC = () => {
             {effectiveUser?.fullName || effectiveUser?.phone || 'Quý khách'}!
           </PageTitle>
         </div>
-        {/* 24/11: no "Thêm thú cưng" / "Đặt lịch" here; each tab has its own */}
+        <div className="dashboard-actions">
+          <Button
+            size="large"
+            icon={<PlusOutlined />}
+            onClick={() => {
+              setEditingPet(null);
+              setIsPetFormModalOpen(true);
+            }}
+          >
+            Thêm thú cưng
+          </Button>
+          <Button
+            size="large"
+            type="primary"
+            icon={<CalendarOutlined />}
+            onClick={() => openBooking()}
+          >
+            Đặt lịch khám
+          </Button>
+        </div>
       </div>
 
       {/* Each pet: its visits of today, else its latest finished visits */}
@@ -986,42 +1029,6 @@ const DashboardPage: React.FC = () => {
       {/* Online Appointments Table */}
       {activeTab === 'appointments' && (
         <>
-          {booking && (
-            <SectionCard
-              title="Đặt lịch khám mới"
-              extra={
-                <Button onClick={() => setBooking(null)}>Đóng form</Button>
-              }
-            >
-              <QuickBookingSection
-                key={booking.key}
-                embedded
-                initialPetId={booking.petId}
-                initialNote={booking.note}
-                initialServiceIds={booking.serviceIds}
-                onBooked={({ date }) => {
-                  refreshVisits();
-                  if (
-                    appointmentScope === 'today' &&
-                    date !== getVietnamTodayString()
-                  ) {
-                    // Booked for another day: list every day so it shows
-                    setAppointmentScope('all');
-                    setAppointmentPage(1);
-                  } else {
-                    fetchAppointments();
-                  }
-                }}
-                onViewAppointments={() => setBooking(null)}
-                onAddPet={() => {
-                  setBooking(null);
-                  setTab('pets');
-                  setEditingPet(null);
-                  setIsPetFormModalOpen(true);
-                }}
-              />
-            </SectionCard>
-          )}
           <SectionCard
             title={
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -1039,14 +1046,6 @@ const DashboardPage: React.FC = () => {
                   onClick={fetchAppointments}
                   title="Làm mới danh sách lịch hẹn"
                 />
-                <Button
-                  type="primary"
-                  style={{ background: '#0d9488', borderColor: '#0d9488' }}
-                  icon={<CalendarOutlined />}
-                  onClick={() => openBooking()}
-                >
-                  + Đặt lịch khám
-                </Button>
               </Space>
             }
           >
@@ -1252,17 +1251,6 @@ const DashboardPage: React.FC = () => {
                 onClick={fetchPets}
                 title="Làm mới danh sách"
               />
-              <Button
-                type="primary"
-                style={{ background: '#0d9488', borderColor: '#0d9488' }}
-                icon={<PlusOutlined />}
-                onClick={() => {
-                  setEditingPet(null);
-                  setIsPetFormModalOpen(true);
-                }}
-              >
-                Thêm thú cưng
-              </Button>
             </Space>
           }
         >
@@ -1325,6 +1313,48 @@ const DashboardPage: React.FC = () => {
           />
         </SectionCard>
       )}
+
+      <BookingModal
+        title="Đặt lịch khám"
+        open={Boolean(booking)}
+        onCancel={() => setBooking(null)}
+        footer={null}
+        width={960}
+        centered
+        maskClosable={false}
+        destroyOnHidden
+      >
+        {booking && (
+          <QuickBookingSection
+            key={booking.key}
+            embedded
+            initialPetId={booking.petId}
+            initialNote={booking.note}
+            initialServiceIds={booking.serviceIds}
+            onBooked={({ date }) => {
+              refreshVisits();
+              if (
+                appointmentScope === 'today' &&
+                date !== getVietnamTodayString()
+              ) {
+                setAppointmentScope('all');
+                setAppointmentPage(1);
+              } else {
+                fetchAppointments();
+              }
+            }}
+            onViewAppointments={() => {
+              setBooking(null);
+              setTab('appointments');
+            }}
+            onAddPet={() => {
+              setBooking(null);
+              setEditingPet(null);
+              setIsPetFormModalOpen(true);
+            }}
+          />
+        )}
+      </BookingModal>
 
       {/* Pet Create/Edit Modal */}
       <PetFormModal
