@@ -40,8 +40,11 @@ const listPets = (params?: ListPetsParams): Promise<ListPetsResponse> => {
 /**
  * Lấy chi tiết 1 thú cưng theo ID
  */
-const getPetById = (petId: string): Promise<PetDetailResponse> => {
-  return api.get(apiPetDetail(petId));
+const getPetById = (
+  petId: string,
+  options?: { signal?: AbortSignal }
+): Promise<PetDetailResponse> => {
+  return api.get(apiPetDetail(petId), { signal: options?.signal });
 };
 
 /**
