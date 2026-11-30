@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import axios from 'axios';
@@ -27,6 +27,7 @@ import { matchesActiveCageAssignment } from './activeCageAssignments';
 import { getSelectedReceptionGroup } from './receptionToday';
 import type { ReceptionTodayGroup } from './receptionToday';
 import { useReceptionToday } from './useReceptionToday';
+import { createReceptionAppointmentLoader } from './receptionSorting';
 
 interface StoredUserInfo {
   role?: string;
@@ -183,6 +184,14 @@ export const useAppointmentReception = () => {
   // Ref tracking currently opened appointment in detail modal for real-time synchronization
   const selectedAppointmentRef = useRef<StaffAppointment | null>(null);
 
+  const loadAppointments = useMemo(
+    () =>
+      createReceptionAppointmentLoader(
+        AppointmentOrderService.listStaffAppointments
+      ),
+    []
+  );
+
   // Fetch appointments list
   const fetchAppointments = useCallback(async () => {
     if (appointmentAbortRef.current) {
@@ -196,7 +205,7 @@ export const useAppointmentReception = () => {
     setListError(null);
 
     try {
-      const res = await AppointmentOrderService.listStaffAppointments(
+      const res = await loadAppointments(
         {
           status: filterStatus,
           isOnline: filterIsOnline,
@@ -206,7 +215,7 @@ export const useAppointmentReception = () => {
           page,
           limit,
         },
-        { signal: controller.signal }
+        { signal: controller.signal, revision: listRevision }
       );
 
       if (
@@ -264,6 +273,8 @@ export const useAppointmentReception = () => {
         'Không thể tải danh sách lịch hẹn'
       );
       setListError(message);
+      setAppointments([]);
+      setTotal(0);
       toast.error(message);
     } finally {
       if (
@@ -274,6 +285,8 @@ export const useAppointmentReception = () => {
       }
     }
   }, [
+    loadAppointments,
+    listRevision,
     filterStatus,
     filterIsOnline,
     filterCode,

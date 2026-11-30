@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Alert, Button, Skeleton, Typography } from 'antd';
 import {
-  ArrowRightOutlined,
   BarChartOutlined,
   BuildOutlined,
   DollarOutlined,
@@ -160,7 +159,6 @@ function AuthorizedFrontDesk({ role }: { role: string }) {
                   {action.icon}
                 </span>
                 {action.label}
-                <ArrowRightOutlined className="arrow" aria-hidden />
               </ActionTile>
             ))}
           </ActionGrid>

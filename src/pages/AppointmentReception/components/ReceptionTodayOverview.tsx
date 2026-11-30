@@ -25,10 +25,37 @@ const Overview = styled.section`
   }
 `;
 
+// Keep the status filters together; narrow screens scroll this strip, not the page.
+const MetricsViewport = styled.div`
+  overflow-x: auto;
+  padding: 3px;
+  margin: -3px;
+`;
+
 const Metrics = styled.div`
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+  min-width: 1000px;
+`;
+
+const StatusMetrics = styled.div`
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
-  gap: 14px;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+`;
+
+const CageMetric = styled.div`
+  display: flex;
+  flex: 0 0 136px;
+  padding-left: 12px;
+  border-left: 1px solid #dbe3eb;
+
+  > button {
+    width: 100%;
+  }
 `;
 
 const MetricButton = styled(Button)`
@@ -39,8 +66,9 @@ const MetricButton = styled(Button)`
     justify-content: flex-start;
     gap: 2px;
     height: 100%;
-    min-height: 92px;
-    padding: 14px 16px;
+    min-height: 112px;
+    min-width: 0;
+    padding: 12px 10px;
     white-space: normal;
     text-align: left;
     border: 1px solid #edf1f5;
@@ -64,6 +92,10 @@ const MetricButton = styled(Button)`
   &&:focus-visible {
     outline: 2px solid #0d9488;
     outline-offset: 2px;
+  }
+
+  && > span:first-child {
+    min-height: 34px;
   }
 
   .ant-typography {
@@ -142,37 +174,45 @@ const ReceptionTodayOverview = ({
         }
       />
     )}
-    <Metrics>
-      {RECEPTION_TODAY_GROUPS.map(group => (
-        <MetricButton
-          key={group.key}
-          aria-label={`${group.label}: ${counts ? counts[group.key] : error ? 'chưa tải được' : 'đang tải'}`}
-          title={`Lọc ${group.label.toLocaleLowerCase('vi')}`}
-          aria-pressed={selected === group.key}
-          onClick={() => onSelect(group.status)}
-        >
-          <span>{group.label}</span>
-          <Count>{counts ? counts[group.key] : '—'}</Count>
-          {group.key === 'total' && (
-            <Text type="secondary">Bỏ lọc trạng thái</Text>
-          )}
-        </MetricButton>
-      ))}
-      {onOpenCages && (
-        <MetricButton
-          aria-label={
-            cages
-              ? `Chuồng trống: ${cages.available} trên ${cages.total}`
-              : 'Chuồng trống: đang tải'
-          }
-          onClick={onOpenCages}
-        >
-          <span>Chuồng trống</span>
-          <Count>{cages ? `${cages.available} / ${cages.total}` : '…'}</Count>
-          <Text type="secondary">Mở sơ đồ chuồng</Text>
-        </MetricButton>
-      )}
-    </Metrics>
+    <MetricsViewport>
+      <Metrics>
+        <StatusMetrics role="group" aria-label="Lọc trạng thái lịch hẹn">
+          {RECEPTION_TODAY_GROUPS.map(group => (
+            <MetricButton
+              key={group.key}
+              aria-label={`${group.label}: ${counts ? counts[group.key] : error ? 'chưa tải được' : 'đang tải'}`}
+              title={`Lọc ${group.label.toLocaleLowerCase('vi')}`}
+              aria-pressed={selected === group.key}
+              onClick={() => onSelect(group.status)}
+            >
+              <span>{group.label}</span>
+              <Count>{counts ? counts[group.key] : '—'}</Count>
+              {group.key === 'total' && (
+                <Text type="secondary">Bỏ lọc trạng thái</Text>
+              )}
+            </MetricButton>
+          ))}
+        </StatusMetrics>
+        {onOpenCages && (
+          <CageMetric>
+            <MetricButton
+              aria-label={
+                cages
+                  ? `Chuồng trống: ${cages.available} trên ${cages.total}`
+                  : 'Chuồng trống: đang tải'
+              }
+              onClick={onOpenCages}
+            >
+              <span>Chuồng trống</span>
+              <Count>
+                {cages ? `${cages.available} / ${cages.total}` : '…'}
+              </Count>
+              <Text type="secondary">Mở sơ đồ chuồng</Text>
+            </MetricButton>
+          </CageMetric>
+        )}
+      </Metrics>
+    </MetricsViewport>
   </Overview>
 );
 
