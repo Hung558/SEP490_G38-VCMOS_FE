@@ -78,7 +78,7 @@ const BookingCard = styled.div`
   }
 `;
 
-// Inside the dashboard tab: unified form only, no marketing column or card frame
+// Embedded in the dashboard modal: form only, without the marketing column
 const EmbeddedWrapper = styled.div``;
 
 const EmbeddedBookingCard = styled(BookingCard)`
@@ -454,8 +454,8 @@ interface CreatedBookingData {
 
 interface QuickBookingSectionProps {
   /**
-   * Inside the "Quản lí lịch đặt" tab of the owner dashboard: no marketing
-   * column, and the links that would open the dashboard call back instead
+   * Embedded in the owner dashboard modal: no marketing column, and links
+   * that would open the dashboard call back instead
    */
   embedded?: boolean;
   /** Pet chosen when the form opens (from "Đặt lịch" on a pet) */
