@@ -2,6 +2,7 @@ import { Button, Space, Table, Tag, Tooltip, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
   BellOutlined,
+  CalendarOutlined,
   CheckCircleOutlined,
   EyeOutlined,
   BuildOutlined,
@@ -51,6 +52,8 @@ interface AppointmentTableProps {
   onAssignCage: (appointment: StaffAppointment) => void;
   onViewCage: (assignment: CageAssignment) => void;
   onCancelAppointment?: (appointment: StaffAppointment) => void;
+  /** DL1: move a Booked order to another day or time (Receptionist) */
+  onReschedule?: (appointment: StaffAppointment) => void;
   /** Bill a Wait Owner order (Receptionist) or open the bill of a Done one */
   onCheckout?: (appointment: StaffAppointment) => void;
   /** 29/11: orders whose pet the vet admitted and has not discharged yet */
@@ -71,6 +74,7 @@ const AppointmentTable = ({
   onAssignCage,
   onViewCage,
   onCancelAppointment,
+  onReschedule,
   onCheckout,
   admittedOrderIds = new Set<string>(),
 }: AppointmentTableProps) => {
@@ -220,6 +224,7 @@ const AppointmentTable = ({
           : undefined;
         const isBooked = nextAction?.kind === 'checkIn';
         const canCancel = isBooked && Boolean(onCancelAppointment);
+        const canReschedule = isBooked && Boolean(onReschedule);
         const activeCage = getActiveCage(record);
         const canAssignCage =
           isReceptionist && !activeCage && CAGE_ASSIGNABLE_STATUSES.has(status);
@@ -252,6 +257,15 @@ const AppointmentTable = ({
                   onClick={() => onCheckIn(record)}
                 >
                   Check-in
+                </Button>
+              )}
+              {canReschedule && (
+                <Button
+                  size="small"
+                  icon={<CalendarOutlined />}
+                  onClick={() => onReschedule?.(record)}
+                >
+                  Đổi lịch
                 </Button>
               )}
               {canCheckout && (

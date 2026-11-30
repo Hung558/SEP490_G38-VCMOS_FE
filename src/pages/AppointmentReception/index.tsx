@@ -15,6 +15,7 @@ import AppointmentTable from './components/AppointmentTable';
 import AppointmentDetailModal from './components/AppointmentDetailModal';
 import EarlyCheckInModal from './components/EarlyCheckInModal';
 import CheckInConfirmModal from './components/CheckInConfirmModal';
+import RescheduleModal from './components/RescheduleModal';
 import CancelReasonModal from '@/components/appointment/CancelReasonModal';
 import CageAssignmentModal from './components/CageAssignmentModal';
 import CageAssignmentDetailModal from './components/CageAssignmentDetailModal';
@@ -118,6 +119,7 @@ const AppointmentReceptionPage = () => {
         onAssignCage={state.openCreateAssignment}
         onViewCage={state.openAssignmentDetail}
         onCancelAppointment={state.openCancel}
+        onReschedule={state.openReschedule}
         onCheckout={state.openCheckout}
       />
     </>
@@ -208,6 +210,7 @@ const AppointmentReceptionPage = () => {
           onClose={state.closeDetail}
           onUpdated={state.refreshAppointmentList}
           onCancelAppointment={state.openCancel}
+          onReschedule={state.openReschedule}
           serviceRefreshTrigger={state.serviceRefreshTrigger}
           admitted={
             Boolean(state.selectedAppointment) &&
@@ -246,6 +249,13 @@ const AppointmentReceptionPage = () => {
               cageBlockedReason={state.checkInCageBlockedReason}
               onConfirm={state.confirmCheckIn}
               onClose={state.closeCheckIn}
+            />
+
+            <RescheduleModal
+              appointment={state.rescheduleTarget}
+              submitting={state.rescheduleSubmitting}
+              onConfirm={state.confirmReschedule}
+              onClose={state.closeReschedule}
             />
 
             {state.cancelTarget && (

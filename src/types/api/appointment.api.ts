@@ -164,6 +164,23 @@ export interface CheckInAppointmentResponse {
   data: StaffAppointment & { cageAssignment?: CageAssignment | null };
 }
 
+/**
+ * PATCH /appointment-orders/:id/reschedule (Receptionist, Booked orders, BE
+ * 30/11). The body replaces the whole time of the order; the BE moves every
+ * Booked service to the same window and re-picks the reserved cage on a new day.
+ */
+export interface RescheduleAppointmentPayload {
+  date: string; // YYYY-MM-DD
+  slotStart: string; // HH:mm
+  slotEnd: string; // HH:mm
+}
+
+export interface RescheduleAppointmentResponse {
+  message: string;
+  /** Pet and owner come back as ids; cage and services are filled in */
+  data: StaffAppointment;
+}
+
 export interface CancelAppointmentPayload {
   reason: string;
 }
