@@ -10,6 +10,7 @@ import {
   BarList,
   Delta,
   DonutChart,
+  LineChart,
   orderedBy,
   Panel,
   PanelGrid,
@@ -40,6 +41,7 @@ export default function RevenueTab({ revenue }: { revenue: RevenueReport }) {
   const { kpis } = revenue;
   const { view, toggle } = useChartView();
   const byMonth = revenue.groupBy === 'month';
+  const RevenueChart = byMonth ? TrendChart : LineChart;
   // 24/11: the days (or months) after today are not data yet; drawn as 0
   // they read as a drop in revenue
   const points = upToToday(revenue.revenueSeries, getVietnamTodayString()).map(
@@ -131,13 +133,13 @@ export default function RevenueTab({ revenue }: { revenue: RevenueReport }) {
 
       <Panel
         title={`Diễn biến doanh thu (${byMonth ? 'theo tháng' : 'theo ngày'})`}
-        info="Chỉ tính hóa đơn đã thanh toán theo ngày thu. Kỳ có tới 14 mốc vẽ dạng cột, dài hơn vẽ dạng đường. Di chuột hoặc dùng phím Tab trên từng mốc để xem số tiền và số hóa đơn."
+        info="Chỉ tính hóa đơn đã thanh toán theo ngày thu. Di chuột hoặc dùng phím Tab trên từng mốc để xem số tiền và số hóa đơn."
         extra={hasRevenue ? toggle : undefined}
       >
         {!hasRevenue ? (
           <Empty description="Chưa có doanh thu trong kỳ" />
         ) : view === 'chart' ? (
-          <TrendChart
+          <RevenueChart
             points={points}
             ariaLabel={`Doanh thu ${byMonth ? 'theo tháng' : 'theo ngày'}`}
           />
