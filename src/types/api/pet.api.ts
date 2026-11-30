@@ -1,7 +1,4 @@
-import type {
-  AppointmentStatus,
-  RecordedReceptionIntake,
-} from './appointment.api';
+import type { AppointmentStatus } from './appointment.api';
 
 export interface Pet {
   _id: string;
@@ -68,7 +65,6 @@ export interface PetAppointmentNote {
   isOnline?: boolean;
   derivedStatus: AppointmentStatus;
   note?: string | null;
-  intake?: RecordedReceptionIntake | null;
   checkedInAt?: string | null;
   createdAt?: string;
 }

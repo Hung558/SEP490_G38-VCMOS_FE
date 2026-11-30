@@ -5,7 +5,6 @@ import {
   Checkbox,
   Divider,
   Form,
-  Input,
   Modal,
   Select,
   Space,
@@ -20,15 +19,12 @@ import type {
   Cage,
   CheckInAppointmentPayload,
   OnlineAppointmentService,
-  ReceptionIntake,
   StaffAppointment,
   StaffMember,
 } from '@/types';
 import {
   getAppointmentPetName,
   getReservedCage,
-  readReceptionIntake,
-  RECEPTION_INTAKE_FIELD_LIMIT,
   toCheckInFieldPath,
 } from '@/services/AppointmentOrderService';
 import type { CheckInFieldName } from '@/services/AppointmentOrderService';
@@ -185,7 +181,6 @@ type CheckInFormProps = Pick<
 };
 
 interface CheckInFormValues {
-  intake?: ReceptionIntake;
   requiresIsolation?: boolean;
   cageId?: string;
   /** appointmentServiceId -> staff id */
@@ -347,8 +342,6 @@ const CheckInForm = ({
   const submit = async (values: CheckInFormValues) => {
     if (submitting) return;
 
-    const intake = readReceptionIntake(values.intake);
-
     if (
       values.cageId &&
       (cageBlockedReason ||
@@ -371,7 +364,6 @@ const CheckInForm = ({
     const result = await onConfirm({
       cageId: values.cageId,
       requiresIsolation: values.requiresIsolation === true,
-      intake,
       serviceAssignments: buildCheckInAssignments(services, values.staff),
     });
     if (result) {
@@ -467,63 +459,6 @@ const CheckInForm = ({
       onFinish={submit}
       scrollToFirstError
     >
-      <Divider orientation="left" plain style={{ margin: '4px 0 8px' }}>
-        Phiếu tiếp nhận ban đầu
-      </Divider>
-      <Text type="secondary" style={{ display: 'block', marginBottom: 12 }}>
-        Không bắt buộc. Có thể bỏ trống cả hai ô để tiếp nhận. Nếu ghi nhận
-        phiếu, vui lòng nhập cả triệu chứng và tình trạng ban đầu.
-      </Text>
-      {(
-        [
-          {
-            name: 'symptoms',
-            label: 'Triệu chứng ban đầu',
-            other: 'initialCondition',
-            placeholder: 'Ví dụ: Bỏ ăn từ hôm qua, ho nhẹ vào buổi sáng',
-            missingMessage: 'Vui lòng nhập triệu chứng ban đầu.',
-          },
-          {
-            name: 'initialCondition',
-            label: 'Tình trạng ban đầu',
-            other: 'symptoms',
-            placeholder: 'Ví dụ: Tỉnh táo, đi lại được, vẫn uống nước',
-            missingMessage: 'Vui lòng nhập tình trạng ban đầu.',
-          },
-        ] as const
-      ).map(field => (
-        <Form.Item<CheckInFormValues>
-          key={field.name}
-          label={field.label}
-          style={{ marginBottom: 12 }}
-          name={['intake', field.name]}
-          dependencies={[['intake', field.other]]}
-          rules={[
-            ({ getFieldValue }) => ({
-              validator(_, value: string | undefined) {
-                const otherValue = getFieldValue(['intake', field.other]);
-                if (otherValue?.trim() && !value?.trim()) {
-                  return Promise.reject(new Error(field.missingMessage));
-                }
-                return Promise.resolve();
-              },
-            }),
-            {
-              max: RECEPTION_INTAKE_FIELD_LIMIT,
-              transform: (value: string | undefined) => value?.trim(),
-              message: `${field.label} tối đa ${RECEPTION_INTAKE_FIELD_LIMIT} ký tự.`,
-            },
-          ]}
-        >
-          <Input.TextArea
-            rows={2}
-            maxLength={RECEPTION_INTAKE_FIELD_LIMIT}
-            showCount
-            placeholder={field.placeholder}
-          />
-        </Form.Item>
-      ))}
-
       <Form.Item
         name="requiresIsolation"
         valuePropName="checked"

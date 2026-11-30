@@ -10,7 +10,6 @@ import type {
   PopulatedPetRef,
   ReceptionCageSelection,
 } from '@/types';
-import { buildCheckInPayload } from './intake.ts';
 
 /** Isolation only affects the selected cage; it is not saved on the order. */
 export const buildReceptionCageSelection = (
@@ -41,17 +40,16 @@ export const buildCheckInServiceAssignments = (
 };
 
 /**
- * Body of PATCH /appointment-orders/:id/check-in: cage, intake and the staff of
- * each service in one request. The BE's `note` is never sent: it would replace
- * the owner's note, which the vet has to read (nghiệp vụ 5). Undefined when
- * there is nothing to send; the BE then uses the cage reserved at booking.
+ * Body of PATCH /appointment-orders/:id/check-in: the cage and the staff of each
+ * service in one request. The BE's `note` is never sent: it would replace the
+ * owner's note, which the vet has to read (nghiệp vụ 5) and which fills S. The
+ * BE dropped `intake` on 30/11 (04d3d72), so nothing else is sent. Undefined
+ * when there is nothing to send; the BE then uses the cage reserved at booking.
  */
 export const buildCheckInRequest = (
   values?: CheckInAppointmentPayload
 ): CheckInAppointmentPayload | undefined => {
-  const intake = buildCheckInPayload(values?.intake);
-  const cage = buildReceptionCageSelection(values);
-  const body: CheckInAppointmentPayload = { ...intake, ...cage };
+  const body: CheckInAppointmentPayload = buildReceptionCageSelection(values);
   const serviceAssignments = buildCheckInServiceAssignments(
     values?.serviceAssignments
   );
@@ -494,18 +492,12 @@ export interface ExtractedApiError {
   statusCode?: number;
 }
 
-export type CheckInFieldName =
-  | 'cageId'
-  | 'requiresIsolation'
-  | ['intake', 'symptoms']
-  | ['intake', 'initialCondition'];
+export type CheckInFieldName = 'cageId' | 'requiresIsolation';
 
 /**
  * Chuyển đổi key lỗi từ BE thành Form NamePath cho CheckInConfirmModal
  */
 export const toCheckInFieldPath = (key: string): CheckInFieldName | null => {
-  if (key === 'intake.symptoms') return ['intake', 'symptoms'];
-  if (key === 'intake.initialCondition') return ['intake', 'initialCondition'];
   if (key === 'cageId') return 'cageId';
   if (key === 'requiresIsolation') return 'requiresIsolation';
   return null;

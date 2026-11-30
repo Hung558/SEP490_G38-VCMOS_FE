@@ -18,7 +18,6 @@ import AppointmentOrderService, {
   getReservedCage,
   isReceptionCageError,
   isEarlyAppointmentCheckIn,
-  readReceptionIntake,
 } from '@/services/AppointmentOrderService';
 import CageAssignmentService from '@/services/CageAssignmentService';
 import { useActiveCageAssignments } from './useActiveCageAssignments';
@@ -419,7 +418,6 @@ export const useAppointmentReception = () => {
         checkInTarget._id,
         values
       );
-      const savedIntake = readReceptionIntake(res.data?.intake);
       const savedCage = res.data?.cageAssignment;
       // Without a choice the BE places the pet in the cage reserved at booking
       const expectedCageId =
@@ -434,17 +432,11 @@ export const useAppointmentReception = () => {
       if (cageConfirmed) {
         recordActiveCage(savedCage);
       }
-      if (values.intake && !savedIntake) {
-        // The order may already be checked in, so refresh rather than resubmitting.
-        toast.warning(
-          'Không xác nhận được phiếu tiếp nhận đã lưu. Vui lòng kiểm tra lại lịch hẹn.'
-        );
-      }
       if (values.cageId && !cageConfirmed) {
         toast.warning(
           'Đã tiếp nhận lịch hẹn nhưng chưa xác nhận phân chuồng. Vui lòng kiểm tra lại.'
         );
-      } else if (!values.intake || savedIntake) {
+      } else {
         toast.success(res.message || 'Tiếp nhận lịch hẹn thành công');
       }
       setCheckInOpen(false);
@@ -463,13 +455,6 @@ export const useAppointmentReception = () => {
             fieldErrors.cageId || fieldErrors.requiresIsolation || message,
           fieldErrors,
         };
-      }
-      if (
-        status === 400 &&
-        (fieldErrors['intake.symptoms'] ||
-          fieldErrors['intake.initialCondition'])
-      ) {
-        return { fieldErrors };
       }
       toast.error(message);
       // If 409 conflict or 404 not found, refresh page to reflect server reality

@@ -30,7 +30,6 @@ import { toast } from 'sonner';
 import type {
   Cage,
   CreateWalkInBookingResult,
-  ReceptionIntake,
   StaffMember,
   WalkInLookupResult,
 } from '@/types';
@@ -43,11 +42,7 @@ import StaffService, {
   getServiceStaffRole,
 } from '@/services/StaffService';
 import CageService from '@/services/CageService';
-import {
-  isReceptionCageError,
-  readReceptionIntake,
-  RECEPTION_INTAKE_FIELD_LIMIT,
-} from '@/services/AppointmentOrderService';
+import { isReceptionCageError } from '@/services/AppointmentOrderService';
 import WalkInService, {
   WALK_IN_EMAIL_REGEX,
   WALK_IN_FULLNAME_MAX,
@@ -76,7 +71,6 @@ import {
   isValidPetWeight,
 } from '@/constants/pet';
 import { ModalFooterBar, SectionBlock, ServiceRowCard } from './styles';
-import { isReceptionIntakeEnabled } from './receptionIntakeFeature';
 import { getReceptionCageChoices, receptionCageLabel } from './receptionCages';
 import { matchesActiveCageAssignment } from './activeCageAssignments';
 
@@ -114,8 +108,6 @@ interface WalkInFormFields {
   cageId?: string;
   requiresIsolation?: boolean;
   note?: string;
-  includeIntake?: boolean;
-  intake?: ReceptionIntake;
 }
 
 const isAbort = (err: unknown) =>
@@ -159,9 +151,7 @@ const WalkInForm = ({
   const cageIdValue = Form.useWatch('cageId', form);
   const requiresIsolation = Form.useWatch('requiresIsolation', form) === true;
   const serviceRows = Form.useWatch('services', form);
-  const includeIntake = Form.useWatch('includeIntake', form);
   const resetPetReception = useCallback(() => {
-    if (isReceptionIntakeEnabled) form.resetFields(['includeIntake', 'intake']);
     form.resetFields(['cageId', 'requiresIsolation']);
   }, [form]);
 
@@ -471,10 +461,6 @@ const WalkInForm = ({
         cageId: values.cageId,
         requiresIsolation: values.requiresIsolation,
         note: values.note,
-        intake:
-          isReceptionIntakeEnabled && values.includeIntake
-            ? (values.intake ?? { symptoms: '', initialCondition: '' })
-            : undefined,
       });
     } catch (err) {
       setSubmitError({
@@ -490,12 +476,7 @@ const WalkInForm = ({
     setSubmitError(null);
     try {
       const res = await WalkInService.createWalkInBooking(payload);
-      const savedIntake = readReceptionIntake(res.data.appointment.intake);
       const description = describeCreated(res.data);
-      const intakeUnconfirmed =
-        payload.intake &&
-        (savedIntake?.symptoms !== payload.intake.symptoms ||
-          savedIntake?.initialCondition !== payload.intake.initialCondition);
       const cageUnconfirmed =
         payload.cageId &&
         !matchesActiveCageAssignment(
@@ -503,14 +484,8 @@ const WalkInForm = ({
           res.data.appointment._id,
           payload.cageId
         );
-      if (intakeUnconfirmed || cageUnconfirmed) {
-        const unconfirmed = [
-          intakeUnconfirmed && 'lưu phiếu tiếp nhận',
-          cageUnconfirmed && 'phân chuồng',
-        ]
-          .filter(Boolean)
-          .join(' và ');
-        toast.warning(`Đã tạo lịch hẹn nhưng chưa xác nhận ${unconfirmed}.`, {
+      if (cageUnconfirmed) {
+        toast.warning('Đã tạo lịch hẹn nhưng chưa xác nhận phân chuồng.', {
           description,
         });
       } else {
@@ -531,7 +506,7 @@ const WalkInForm = ({
       const fields: { name: (string | number)[]; errors: string[] }[] = [];
       for (const [key, fieldMessage] of Object.entries(fieldErrors || {})) {
         const path = toWalkInFieldPath(key);
-        if (path && (path[0] !== 'intake' || payload.intake)) {
+        if (path) {
           fields.push({ name: path, errors: [fieldMessage] });
         } else details.push(fieldMessage);
       }
@@ -1041,58 +1016,6 @@ const WalkInForm = ({
           placeholder="Triệu chứng ban đầu, dặn dò đặc biệt khi tiếp nhận..."
         />
       </Form.Item>
-
-      {isReceptionIntakeEnabled && (
-        <>
-          <Form.Item
-            name="includeIntake"
-            valuePropName="checked"
-            preserve={false}
-          >
-            <Checkbox>Ghi phiếu tiếp nhận (không bắt buộc)</Checkbox>
-          </Form.Item>
-          {includeIntake && (
-            <>
-              <Form.Item
-                name={['intake', 'symptoms']}
-                label="Triệu chứng"
-                preserve={false}
-                rules={[
-                  {
-                    required: true,
-                    whitespace: true,
-                    message: 'Vui lòng nhập triệu chứng.',
-                  },
-                ]}
-              >
-                <Input.TextArea
-                  rows={2}
-                  maxLength={RECEPTION_INTAKE_FIELD_LIMIT}
-                  showCount
-                />
-              </Form.Item>
-              <Form.Item
-                name={['intake', 'initialCondition']}
-                label="Tình trạng ban đầu"
-                preserve={false}
-                rules={[
-                  {
-                    required: true,
-                    whitespace: true,
-                    message: 'Vui lòng nhập tình trạng ban đầu.',
-                  },
-                ]}
-              >
-                <Input.TextArea
-                  rows={2}
-                  maxLength={RECEPTION_INTAKE_FIELD_LIMIT}
-                  showCount
-                />
-              </Form.Item>
-            </>
-          )}
-        </>
-      )}
 
       <Form.Item name="requiresIsolation" valuePropName="checked">
         <Checkbox

@@ -84,7 +84,7 @@ const listStaffAppointments = (
 /**
  * Tiếp nhận / check-in lịch hẹn (dành riêng cho Receptionist, Booked -> CheckedIn)
  * PATCH /api/appointment-orders/:id/check-in
- * Phiếu tiếp nhận và chuồng tùy chọn được gửi trong cùng yêu cầu.
+ * Chuồng và người phụ trách từng dịch vụ (tùy chọn) được gửi trong cùng yêu cầu.
  */
 const checkInAppointment = async (
   id: string,
@@ -119,5 +119,4 @@ const AppointmentOrderService = {
 
 export * from './urls';
 export * from './helpers';
-export * from './intake';
 export default AppointmentOrderService;

@@ -102,17 +102,6 @@ export interface PopulatedOwnerRef {
   phone: string;
 }
 
-/** Phiếu tiếp nhận của lễ tân, tách riêng khỏi bệnh án SOAP. */
-export interface ReceptionIntake {
-  symptoms: string;
-  initialCondition: string;
-}
-
-export interface RecordedReceptionIntake extends ReceptionIntake {
-  recordedBy?: string | null;
-  recordedAt?: string | null;
-}
-
 export interface StaffAppointment extends AppointmentOrderExtras {
   _id: string;
   code: string;
@@ -125,7 +114,6 @@ export interface StaffAppointment extends AppointmentOrderExtras {
   isOnline: boolean;
   derivedStatus: AppointmentStatus;
   checkedInAt?: string | null;
-  intake?: RecordedReceptionIntake | null;
   cancelReason?: string | null;
   cancelledAt?: string | null;
   cancelledBy?:
@@ -166,7 +154,6 @@ export interface CheckInServiceAssignment {
 }
 
 export interface CheckInAppointmentPayload extends ReceptionCageSelection {
-  intake?: ReceptionIntake;
   serviceAssignments?: CheckInServiceAssignment[];
 }
 

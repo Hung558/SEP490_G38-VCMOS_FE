@@ -1,17 +1,14 @@
 import { Descriptions, Modal, Tag, Typography } from 'antd';
 import dayjs from 'dayjs';
 import type { StaffAppointment } from '@/types';
-import ReceptionIntakeDetails from '@/components/appointment/ReceptionIntakeDetails';
 import {
   getAppointmentOwnerName,
   getAppointmentOwnerPhone,
   getAppointmentPetName,
   getAppointmentStatusColor,
   getOrderStatusText,
-  readReceptionIntake,
 } from '@/services/AppointmentOrderService';
 import AppointmentServicesPanel from './AppointmentServicesPanel';
-import { isReceptionIntakeEnabled } from './receptionIntakeFeature';
 import { INPATIENT_STAY_LABEL } from '@/services/PetTimelineService';
 
 const { Text } = Typography;
@@ -40,7 +37,6 @@ const AppointmentDetailModal = ({
   admitted = false,
 }: AppointmentDetailModalProps) => {
   if (!appointment) return null;
-  const intake = readReceptionIntake(appointment.intake);
 
   return (
     <Modal
@@ -154,12 +150,6 @@ const AppointmentDetailModal = ({
             : '-'}
         </Descriptions.Item>
       </Descriptions>
-
-      {(intake || isReceptionIntakeEnabled) && (
-        <div style={{ marginTop: 16 }}>
-          <ReceptionIntakeDetails intake={intake} />
-        </div>
-      )}
 
       <AppointmentServicesPanel
         key={appointment._id}

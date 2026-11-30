@@ -261,13 +261,13 @@ const SoapForm = ({
           <Row gutter={12}>
             {SOAP_FIELDS.map(field =>
               field.key === SOAP_LOCKED_FIELD ? (
-                // BE f19060f fills S from the intake or the owner's booking note
-                // and ignores any change, so it is shown read-only
+                // BE 04d3d72 fills S from the order note only (the owner's booking
+                // note or the walk-in note) and ignores any change, so it is read-only
                 <Col xs={24} lg={12} key={field.key}>
                   <Form.Item
                     name={field.key}
                     label={field.label}
-                    extra="Hệ thống tự điền từ phiếu tiếp nhận hoặc ghi chú khách để lại khi đặt lịch; không sửa được."
+                    extra="Hệ thống tự điền từ ghi chú của lịch hẹn; không sửa được."
                   >
                     <Input.TextArea
                       rows={4}

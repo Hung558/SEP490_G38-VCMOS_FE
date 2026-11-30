@@ -4,8 +4,6 @@
 import type {
   OnlineAppointment,
   ReceptionCageSelection,
-  ReceptionIntake,
-  RecordedReceptionIntake,
 } from './appointment.api';
 import type { OnlineAppointmentService } from './appointment-service.api';
 import type { CageAssignment } from './cage-assignment.api';
@@ -61,7 +59,6 @@ export interface CreateWalkInBookingPayload extends ReceptionCageSelection {
   petId?: string;
   petInfo?: WalkInPetInfo;
   note?: string;
-  intake?: ReceptionIntake;
   services: WalkInServiceItem[];
 }
 
@@ -71,7 +68,7 @@ export interface CreateWalkInBookingResult {
   isNewPet: boolean;
   pet: Pet;
   /** Starts as CheckedIn, isOnline false */
-  appointment: OnlineAppointment & { intake?: RecordedReceptionIntake | null };
+  appointment: OnlineAppointment;
   services: OnlineAppointmentService[];
   cageAssignment: CageAssignment | null;
 }

@@ -1,8 +1,4 @@
-import type {
-  AppointmentStatus,
-  OnlineAppointment,
-  RecordedReceptionIntake,
-} from './appointment.api';
+import type { AppointmentStatus, OnlineAppointment } from './appointment.api';
 
 export type AppointmentServiceStatus =
   | 'Booked'
@@ -154,7 +150,6 @@ export interface QueueOrderRef {
   slotStart?: string | null;
   slotEnd?: string | null;
   note?: string | null;
-  intake?: RecordedReceptionIntake | null;
   isOnline: boolean;
   derivedStatus: string;
   checkedInAt?: string | null;

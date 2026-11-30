@@ -12,7 +12,7 @@ interface Props {
   onClose: () => void;
 }
 
-/** Confirmation only: the existing intake form still validates and submits check-in. */
+/** Confirmation only: the existing check-in form still validates and submits check-in. */
 const EarlyCheckInModal = ({ appointment, onContinue, onClose }: Props) => {
   if (!appointment) return null;
   return (
@@ -38,7 +38,7 @@ const EarlyCheckInModal = ({ appointment, onContinue, onClose }: Props) => {
           type="warning"
           showIcon
           message="Bạn có muốn check-in lịch hẹn này ngay không?"
-          description="Bạn sẽ tiếp tục lập phiếu tiếp nhận. Ngày hẹn ban đầu được giữ nguyên."
+          description="Bạn sẽ tiếp tục chọn chuồng và người phụ trách. Ngày hẹn ban đầu được giữ nguyên."
         />
       </Space>
     </Modal>
