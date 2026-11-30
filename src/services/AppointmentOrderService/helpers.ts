@@ -39,17 +39,27 @@ export const buildCheckInServiceAssignments = (
   return result;
 };
 
-/**
- * Body of PATCH /appointment-orders/:id/check-in: the cage and the staff of each
- * service in one request. The BE's `note` is never sent: it would replace the
- * owner's note, which the vet has to read (nghiệp vụ 5) and which fills S. The
- * BE dropped `intake` on 30/11 (04d3d72), so nothing else is sent. Undefined
- * when there is nothing to send; the BE then uses the cage reserved at booking.
- */
+export const APPOINTMENT_NOTE_MAX_LENGTH = 500;
+
+/** The BE stores booking and reception notes in the same order field. */
+export const appendReceptionNote = (
+  bookingNote?: string | null,
+  receptionNote?: string
+): string | undefined => {
+  const addition = receptionNote?.trim();
+  if (!addition) return undefined;
+  return bookingNote?.trim()
+    ? `${bookingNote}\n\nGhi chú tiếp nhận: ${addition}`
+    : addition;
+};
+
+/** Body of PATCH /appointment-orders/:id/check-in. */
 export const buildCheckInRequest = (
   values?: CheckInAppointmentPayload
 ): CheckInAppointmentPayload | undefined => {
   const body: CheckInAppointmentPayload = buildReceptionCageSelection(values);
+  const note = values?.note?.trim();
+  if (note) body.note = note;
   const serviceAssignments = buildCheckInServiceAssignments(
     values?.serviceAssignments
   );
@@ -166,9 +176,10 @@ export const getVietnamTodayString = (now = new Date()): string => {
   }
 };
 
-/** Compare calendar days in the clinic timezone, not the browser timezone or slot time. */
+/** Booking dates and slots are local to the clinic in Vietnam (UTC+07:00). */
 export const isEarlyAppointmentCheckIn = (
   date: string,
+  slotStart?: string | null,
   now = new Date()
 ): boolean => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
@@ -178,7 +189,10 @@ export const isEarlyAppointmentCheckIn = (
     parsed.toISOString().slice(0, 10) !== date
   )
     return false;
-  return date > getVietnamTodayString(now);
+  const today = getVietnamTodayString(now);
+  if (date !== today) return date > today;
+  if (!slotStart || !/^([01]\d|2[0-3]):[0-5]\d$/.test(slotStart)) return false;
+  return now.getTime() < Date.parse(`${date}T${slotStart}:00+07:00`);
 };
 
 const OWNER_CANCELLATION_WINDOW_MS = 2 * 60 * 60 * 1000;
@@ -496,7 +510,7 @@ export interface ExtractedApiError {
   statusCode?: number;
 }
 
-export type CheckInFieldName = 'cageId' | 'requiresIsolation';
+export type CheckInFieldName = 'cageId' | 'requiresIsolation' | 'note';
 
 /**
  * Chuyển đổi key lỗi từ BE thành Form NamePath cho CheckInConfirmModal
@@ -504,6 +518,7 @@ export type CheckInFieldName = 'cageId' | 'requiresIsolation';
 export const toCheckInFieldPath = (key: string): CheckInFieldName | null => {
   if (key === 'cageId') return 'cageId';
   if (key === 'requiresIsolation') return 'requiresIsolation';
+  if (key === 'note') return 'note';
   return null;
 };
 

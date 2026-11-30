@@ -2,13 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
+  appendReceptionNote,
   buildCheckInRequest,
   isReceptionCageError,
   toCheckInFieldPath,
 } from '../src/services/AppointmentOrderService/helpers.ts';
-
-// Kept from tests/reception-intake.test.mjs (ThanhTD) after the BE dropped the
-// reception intake on 30/11 (04d3d72): check-in only sends the cage and the staff.
 
 test('check-in sends the cage and isolation in one request, and no body when there is nothing to send', () => {
   const cageId = '6ad96d4a9664da6b2c0d9a01';
@@ -27,13 +25,14 @@ test('check-in sends the cage and isolation in one request, and no body when the
   );
 });
 
-test('check-in never sends intake or a note, even when a caller passes them', () => {
+test('check-in sends a combined note with cage and staff, and omits unsupported intake', () => {
   const serviceAssignments = [
     { appointmentServiceId: ' service-1 ', assignedStaffId: ' staff-1 ' },
   ];
   const expected = {
     cageId: 'cage-1',
     requiresIsolation: true,
+    note: 'Ghi chú của chủ nuôi\n\nGhi chú tiếp nhận: Bé cần theo dõi',
     serviceAssignments: [
       { appointmentServiceId: 'service-1', assignedStaffId: 'staff-1' },
     ],
@@ -44,13 +43,30 @@ test('check-in never sends intake or a note, even when a caller passes them', ()
       requiresIsolation: true,
       serviceAssignments,
       intake: { symptoms: ' Ho nhẹ ', initialCondition: ' Tỉnh táo ' },
-      note: 'Do not overwrite owner notes',
+      note: appendReceptionNote('Ghi chú của chủ nuôi', ' Bé cần theo dõi '),
     }),
     expected
   );
   assert.equal(
     buildCheckInRequest({
       intake: { symptoms: 'Ho nhẹ', initialCondition: 'Tỉnh táo' },
+    }),
+    undefined
+  );
+});
+
+test('check-in can send a reception note by itself and leaves existing notes untouched for blank input', () => {
+  assert.deepEqual(
+    buildCheckInRequest({
+      note: appendReceptionNote(null, ' Bé cần theo dõi '),
+    }),
+    {
+      note: 'Bé cần theo dõi',
+    }
+  );
+  assert.equal(
+    buildCheckInRequest({
+      note: appendReceptionNote('Ghi chú của chủ nuôi', ' \n '),
     }),
     undefined
   );
@@ -72,6 +88,7 @@ test('the check-in form has no intake fields and no warning about an unsaved int
 test('toCheckInFieldPath maps BE error keys onto form fields', () => {
   assert.equal(toCheckInFieldPath('cageId'), 'cageId');
   assert.equal(toCheckInFieldPath('requiresIsolation'), 'requiresIsolation');
+  assert.equal(toCheckInFieldPath('note'), 'note');
   for (const key of [
     'intake.symptoms',
     'intake.initialCondition',

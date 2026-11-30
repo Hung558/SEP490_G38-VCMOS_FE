@@ -5,6 +5,7 @@ import {
   Checkbox,
   Divider,
   Form,
+  Input,
   Modal,
   Select,
   Space,
@@ -23,8 +24,11 @@ import type {
   StaffMember,
 } from '@/types';
 import {
+  APPOINTMENT_NOTE_MAX_LENGTH,
+  appendReceptionNote,
   getAppointmentPetName,
   getReservedCage,
+  isEarlyAppointmentCheckIn,
   toCheckInFieldPath,
 } from '@/services/AppointmentOrderService';
 import type { CheckInFieldName } from '@/services/AppointmentOrderService';
@@ -98,87 +102,22 @@ interface CheckInConfirmModalProps {
   onClose: () => void;
 }
 
-/** Nghiệp vụ 4.3 Check-in: gán chuồng trống và người phụ trách từng dịch vụ trong một lần */
 const CheckInConfirmModal = ({
-  open,
   appointment,
-  submitting,
-  cageBlockedReason,
-  onConfirm,
-  onClose,
+  ...props
 }: CheckInConfirmModalProps) => {
-  const formId = useId();
   if (!appointment) return null;
-  const reserved = getReservedCage(appointment);
-
   return (
-    <Modal
-      title={
-        <Space>
-          <CheckCircleOutlined style={{ color: '#1677ff', fontSize: 20 }} />
-          <span>Tiếp nhận lịch hẹn</span>
-        </Space>
-      }
-      open={open}
-      onCancel={onClose}
-      okText="Xác nhận Check-in"
-      cancelText="Hủy bỏ"
-      confirmLoading={submitting}
-      okButtonProps={{ disabled: submitting, htmlType: 'submit', form: formId }}
-      cancelButtonProps={{ disabled: submitting }}
-      destroyOnHidden
-      width={640}
-      styles={{ body: { maxHeight: '65vh', overflowY: 'auto' } }}
-    >
-      <Space
-        direction="vertical"
-        size="middle"
-        style={{ width: '100%', marginTop: 8 }}
-      >
-        <SummaryBox>
-          <Text type="secondary">Mã lịch hẹn</Text>
-          <Text strong style={{ color: '#0958d9' }}>
-            {appointment.code}
-          </Text>
-          <Text type="secondary">Thú cưng</Text>
-          <Text strong>{getAppointmentPetName(appointment.petId)}</Text>
-          <Text type="secondary">Ngày hẹn</Text>
-          <Text strong>
-            {appointment.date
-              ? dayjs(appointment.date).format('DD/MM/YYYY')
-              : '-'}
-            {appointment.slotStart ? ` · ${appointment.slotStart}` : ''}
-          </Text>
-          <Text type="secondary">Chuồng giữ chỗ</Text>
-          <Text strong>
-            {reserved
-              ? `${reserved.label} (cỡ ${reserved.size}${reserved.isIsolated ? ', cách ly' : ''})`
-              : 'Chưa có'}
-          </Text>
-        </SummaryBox>
-
-        <CheckInForm
-          key={appointment._id}
-          formId={formId}
-          appointment={appointment}
-          submitting={submitting}
-          cageBlockedReason={cageBlockedReason}
-          onConfirm={onConfirm}
-        />
-      </Space>
-    </Modal>
+    <CheckInForm key={appointment._id} appointment={appointment} {...props} />
   );
 };
 
-type CheckInFormProps = Pick<
-  CheckInConfirmModalProps,
-  'submitting' | 'cageBlockedReason' | 'onConfirm'
-> & {
-  formId: string;
+type CheckInFormProps = Omit<CheckInConfirmModalProps, 'appointment'> & {
   appointment: StaffAppointment;
 };
 
 interface CheckInFormValues {
+  note?: string;
   requiresIsolation?: boolean;
   cageId?: string;
   /** appointmentServiceId -> staff id */
@@ -186,13 +125,17 @@ interface CheckInFormValues {
 }
 
 const CheckInForm = ({
-  formId,
+  open,
   appointment,
   submitting,
   cageBlockedReason,
   onConfirm,
+  onClose,
 }: CheckInFormProps) => {
+  const formId = useId();
   const [form] = Form.useForm<CheckInFormValues>();
+  const [earlyCheckInValues, setEarlyCheckInValues] =
+    useState<CheckInAppointmentPayload | null>(null);
   const requiresIsolation = Form.useWatch('requiresIsolation', form) === true;
   const cageId = Form.useWatch('cageId', form);
   const [cages, setCages] = useState<Cage[]>([]);
@@ -214,6 +157,7 @@ const CheckInForm = ({
       ? pet.weight
       : undefined;
   const [petWeight, setPetWeight] = useState(knownWeight);
+  const [petNotesText, setPetNotesText] = useState('Đang tải ghi chú hồ sơ…');
   const reserved = getReservedCage(appointment);
   const requestRef = useRef<AbortController | null>(null);
 
@@ -226,10 +170,29 @@ const CheckInForm = ({
     const signal = controller.signal;
     setCagesLoading(true);
     setCageLoadError(false);
+    const petRequest = petId
+      ? PetService.getPetById(petId, { signal }).then(result => result.pet)
+      : Promise.resolve(undefined);
+    void petRequest.then(
+      petProfile => {
+        if (!signal.aborted) {
+          setPetNotesText(
+            petProfile?.notes?.trim() ||
+              (petProfile
+                ? 'Chưa có ghi chú'
+                : 'Không tải được ghi chú hồ sơ thú cưng.')
+          );
+        }
+      },
+      () => {
+        if (!signal.aborted)
+          setPetNotesText('Không tải được ghi chú hồ sơ thú cưng.');
+      }
+    );
     const [cageResult, weightResult] = await Promise.allSettled([
       CageService.listCages({ status: 'Available', limit: 100 }, { signal }),
-      knownWeight === undefined && petId
-        ? PetService.getPetById(petId).then(result => result.pet?.weight)
+      knownWeight === undefined
+        ? petRequest.then(petProfile => petProfile?.weight)
         : Promise.resolve(knownWeight),
     ]);
     if (signal.aborted) return;
@@ -339,7 +302,7 @@ const CheckInForm = ({
   const weightUnknown = cagesLoaded && petWeight === undefined;
 
   const submit = async (values: CheckInFormValues) => {
-    if (submitting) return;
+    if (submitting || earlyCheckInValues) return;
 
     if (
       values.cageId &&
@@ -360,11 +323,22 @@ const CheckInForm = ({
       ]);
       return;
     }
-    const result = await onConfirm({
+    const payload = {
       cageId: values.cageId,
       requiresIsolation: values.requiresIsolation === true,
       serviceAssignments: buildCheckInAssignments(services, values.staff),
-    });
+      note: appendReceptionNote(appointment.note, values.note),
+    };
+    if (isEarlyAppointmentCheckIn(appointment.date, appointment.slotStart)) {
+      setEarlyCheckInValues(payload);
+      return;
+    }
+    await sendCheckIn(payload);
+  };
+
+  const sendCheckIn = async (payload: CheckInAppointmentPayload) => {
+    setEarlyCheckInValues(null);
+    const result = await onConfirm(payload);
     if (result) {
       if (result.cageError) {
         form.setFields([
@@ -443,7 +417,7 @@ const CheckInForm = ({
     );
   };
 
-  return (
+  const formContent = (
     <Form<CheckInFormValues>
       form={form}
       id={formId}
@@ -453,6 +427,27 @@ const CheckInForm = ({
       onFinish={submit}
       scrollToFirstError
     >
+      <Form.Item
+        name="note"
+        label="Ghi chú tiếp nhận"
+        rules={[
+          {
+            validator: (_, value?: string) => {
+              const note = appendReceptionNote(appointment.note, value);
+              if ((note?.trim().length ?? 0) <= APPOINTMENT_NOTE_MAX_LENGTH) {
+                return Promise.resolve();
+              }
+              return Promise.reject(
+                new Error(
+                  `Ghi chú lịch hẹn, gồm cả ghi chú tiếp nhận, tối đa ${APPOINTMENT_NOTE_MAX_LENGTH} ký tự.`
+                )
+              );
+            },
+          },
+        ]}
+      >
+        <Input.TextArea rows={2} />
+      </Form.Item>
       <Form.Item
         name="requiresIsolation"
         valuePropName="checked"
@@ -564,6 +559,110 @@ const CheckInForm = ({
         <div style={{ marginBottom: 12 }}>{services.map(renderServiceRow)}</div>
       )}
     </Form>
+  );
+
+  const appointmentDate = appointment.date
+    ? dayjs(appointment.date).format('DD/MM/YYYY')
+    : '-';
+  const appointmentTime = appointment.slotStart
+    ? `${appointment.slotStart} · ${appointmentDate}`
+    : appointmentDate;
+  const bookingNote = appointment.note?.trim();
+
+  return (
+    <Modal
+      title={
+        earlyCheckInValues ? (
+          'Xác nhận check-in sớm'
+        ) : (
+          <Space>
+            <CheckCircleOutlined style={{ color: '#1677ff', fontSize: 20 }} />
+            <span>Tiếp nhận lịch hẹn</span>
+          </Space>
+        )
+      }
+      open={open}
+      onCancel={
+        earlyCheckInValues ? () => setEarlyCheckInValues(null) : onClose
+      }
+      onOk={
+        earlyCheckInValues
+          ? () => void sendCheckIn(earlyCheckInValues)
+          : undefined
+      }
+      okText={earlyCheckInValues ? 'Check-in sớm' : 'Xác nhận Check-in'}
+      cancelText={earlyCheckInValues ? 'Quay lại' : 'Hủy bỏ'}
+      confirmLoading={submitting}
+      okButtonProps={
+        earlyCheckInValues
+          ? { disabled: submitting }
+          : { disabled: submitting, htmlType: 'submit', form: formId }
+      }
+      cancelButtonProps={{ disabled: submitting }}
+      width={640}
+      styles={{ body: { maxHeight: '65vh', overflowY: 'auto' } }}
+    >
+      {earlyCheckInValues && (
+        <Alert
+          type="warning"
+          showIcon
+          message="Lịch hẹn chưa đến giờ khám"
+          description={
+            <>
+              Lịch hẹn <strong>{appointment.code}</strong> được đặt vào{' '}
+              <strong>{appointmentTime}</strong> (giờ Việt Nam).
+              {!appointment.slotStart && ' Lịch hẹn chưa có giờ cụ thể.'} Bạn có
+              muốn check-in sớm cho lịch hẹn này?
+            </>
+          }
+        />
+      )}
+      <div hidden={Boolean(earlyCheckInValues)}>
+        <SummaryBox>
+          <Text type="secondary">Mã lịch hẹn</Text>
+          <Text strong style={{ color: '#0958d9' }}>
+            {appointment.code}
+          </Text>
+          <Text type="secondary">Thú cưng</Text>
+          <Text strong>{getAppointmentPetName(appointment.petId)}</Text>
+          <Text type="secondary">Lịch hẹn</Text>
+          <Text strong>{appointmentTime}</Text>
+          <Text type="secondary">Chuồng giữ chỗ</Text>
+          <Text strong>
+            {reserved
+              ? `${reserved.label} (cỡ ${reserved.size}${reserved.isIsolated ? ', cách ly' : ''})`
+              : 'Chưa có'}
+          </Text>
+        </SummaryBox>
+
+        <div
+          style={{
+            margin: '12px 0',
+            whiteSpace: 'pre-wrap',
+            overflowWrap: 'anywhere',
+          }}
+        >
+          <Text strong>Ghi chú hồ sơ thú cưng</Text>
+          <div>
+            <Text type="secondary">{petNotesText}</Text>
+          </div>
+          {bookingNote && (
+            <>
+              <Text strong>
+                {appointment.isOnline
+                  ? 'Ghi chú của chủ nuôi khi đặt lịch'
+                  : 'Ghi chú khi đặt lịch'}
+              </Text>
+              <div>
+                <Text type="secondary">{bookingNote}</Text>
+              </div>
+            </>
+          )}
+        </div>
+
+        {formContent}
+      </div>
+    </Modal>
   );
 };
 

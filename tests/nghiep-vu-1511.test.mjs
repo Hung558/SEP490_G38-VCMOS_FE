@@ -42,13 +42,12 @@ const cage = (label, extra = {}) => ({
   ...extra,
 });
 
-test('check-in body carries the cage and per-service staff, never a note (A10)', () => {
+test('check-in body carries the cage, per-service staff and an optional note', () => {
   assert.equal(buildCheckInRequest(), undefined);
   assert.equal(buildCheckInRequest({ serviceAssignments: [] }), undefined);
   assert.deepEqual(
     buildCheckInRequest({
       cageId: 'c1',
-      // The BE would replace the owner's note, which the vet has to read
       note: '  Bé sợ tiếng ồn ',
       serviceAssignments: [
         { appointmentServiceId: SVC_1, assignedStaffId: VET },
@@ -59,12 +58,13 @@ test('check-in body carries the cage and per-service staff, never a note (A10)',
     }),
     {
       cageId: 'c1',
+      note: 'Bé sợ tiếng ồn',
       serviceAssignments: [
         { appointmentServiceId: SVC_1, assignedStaffId: VET },
       ],
     }
   );
-  assert.equal(buildCheckInRequest({ note: 'Ghi chú' }), undefined);
+  assert.equal(buildCheckInRequest({ note: '   ' }), undefined);
 });
 
 test('nghiệp vụ 8.2: an order In progress reads "Đang + tên dịch vụ"', () => {

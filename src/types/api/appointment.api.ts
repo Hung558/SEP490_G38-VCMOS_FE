@@ -158,6 +158,8 @@ export interface CheckInServiceAssignment {
 }
 
 export interface CheckInAppointmentPayload extends ReceptionCageSelection {
+  /** Replaces the appointment order note when supplied. */
+  note?: string;
   serviceAssignments?: CheckInServiceAssignment[];
 }
 
