@@ -4,7 +4,6 @@ import {
   Button,
   Checkbox,
   Empty,
-  Image,
   Input,
   List,
   Modal,
@@ -13,7 +12,7 @@ import {
   Typography,
 } from 'antd';
 import { toast } from 'sonner';
-import { safePostImageUrl } from '@/services/CommunityPostService';
+import TimelineShareImageInput from './TimelineShareImageInput';
 import CommunityService, {
   buildTimelineSharePayload,
   formatMilestoneDate,
@@ -52,6 +51,10 @@ const ShareTimelineModal = ({
   const [attempt, setAttempt] = useState(0);
   const [selected, setSelected] = useState<string[]>([]);
   const [content, setContent] = useState('');
+  const [cover, setCover] = useState<File>();
+  const [milestoneImages, setMilestoneImages] = useState<Record<string, File>>(
+    {}
+  );
   const [error, setError] = useState<string>();
   const [sending, setSending] = useState(false);
   const sendingRef = useRef(false);
@@ -59,6 +62,11 @@ const ShareTimelineModal = ({
   useEffect(() => {
     if (!open) return;
     const controller = new AbortController();
+    setContent('');
+    setCover(undefined);
+    setMilestoneImages({});
+    setSelected([]);
+    setError(undefined);
     setLoading(true);
     setLoadError(undefined);
     setPreview(undefined);
@@ -88,6 +96,8 @@ const ShareTimelineModal = ({
   const close = () => {
     if (sendingRef.current) return;
     setContent('');
+    setCover(undefined);
+    setMilestoneImages({});
     setError(undefined);
     onClose();
   };
@@ -114,20 +124,27 @@ const ShareTimelineModal = ({
     setSending(true);
     setError(undefined);
     try {
-      const result = await CommunityService.createTimelineShare(payload);
+      const result = await CommunityService.createTimelineShare(payload, {
+        cover,
+        milestones: milestoneImages,
+      });
       toast.success(
         result.message || 'Đã gửi bài chia sẻ hành trình, vui lòng chờ duyệt.'
       );
       sendingRef.current = false;
       setContent('');
+      setCover(undefined);
+      setMilestoneImages({});
       onShared();
       onClose();
     } catch (failure) {
       setError(
-        readCommunityError(
-          failure,
-          'Chưa gửi được bài chia sẻ. Vui lòng thử lại.'
-        ).message
+        failure instanceof RangeError
+          ? failure.message
+          : readCommunityError(
+              failure,
+              'Chưa gửi được bài chia sẻ. Vui lòng thử lại.'
+            ).message
       );
     } finally {
       sendingRef.current = false;
@@ -140,6 +157,23 @@ const ShareTimelineModal = ({
       open={open}
       title={`Chia sẻ hành trình của ${petName} lên cộng đồng`}
       width={720}
+      style={{ top: 16, paddingBottom: 16 }}
+      styles={{
+        content: {
+          display: 'flex',
+          flexDirection: 'column',
+          maxHeight: 'calc(100dvh - 32px)',
+          overflow: 'hidden',
+        },
+        header: { flexShrink: 0, overflowWrap: 'anywhere', paddingRight: 24 },
+        body: {
+          minHeight: 0,
+          maxHeight: 'calc(100dvh - 160px)',
+          overflowY: 'auto',
+          overflowX: 'hidden',
+        },
+        footer: { flexShrink: 0 },
+      }}
       onCancel={close}
       maskClosable={!sending}
       closable={!sending}
@@ -164,8 +198,8 @@ const ShareTimelineModal = ({
         type="info"
         showIcon
         style={{ marginBottom: 16 }}
-        message="Bài chia sẻ chỉ gồm ngày khám, tên dịch vụ và ảnh trước/sau khi làm đẹp (nếu có)."
-        description="Bệnh án, đơn thuốc và giá tiền không được đăng. Bài cần quản trị viên duyệt trước khi hiện trên cộng đồng."
+        message="Bài chia sẻ gồm ngày khám, tên dịch vụ và ảnh bạn chọn hoặc ảnh dịch vụ (nếu có)."
+        description="Bệnh án, đơn thuốc và giá tiền không được lấy từ hồ sơ để đăng. Không đưa thông tin riêng tư vào ảnh hoặc lời nhắn. Bài cần quản trị viên duyệt trước khi hiện trên cộng đồng."
       />
 
       {loading ? (
@@ -187,6 +221,16 @@ const ShareTimelineModal = ({
         />
       ) : (
         <>
+          <TimelineShareImageInput
+            label="Ảnh bìa (không bắt buộc)"
+            file={cover}
+            disabled={sending}
+            onChange={setCover}
+          />
+          <Paragraph type="secondary" style={{ marginTop: 12 }}>
+            Có thể thêm tối đa 10 ảnh cho các mốc được chọn. Không chọn ảnh mới
+            sẽ dùng ảnh dịch vụ nếu có.
+          </Paragraph>
           <Space
             wrap
             style={{ justifyContent: 'space-between', width: '100%' }}
@@ -196,6 +240,7 @@ const ShareTimelineModal = ({
             </Text>
             <Button
               type="link"
+              disabled={sending}
               onClick={() =>
                 setSelected(
                   allSelected ? [] : milestones.map(item => item.orderId)
@@ -212,6 +257,7 @@ const ShareTimelineModal = ({
             </Text>
           )}
           <Checkbox.Group
+            disabled={sending}
             value={selected}
             onChange={values => {
               setSelected(values as string[]);
@@ -222,33 +268,36 @@ const ShareTimelineModal = ({
             <List
               dataSource={milestones}
               rowKey="orderId"
-              style={{ maxHeight: 320, overflowY: 'auto' }}
               renderItem={item => {
-                const image = safePostImageUrl(item.imageUrl);
+                const chosen = selected.includes(item.orderId);
                 return (
-                  <List.Item>
+                  <List.Item style={{ display: 'block' }}>
                     <Checkbox value={item.orderId} style={{ width: '100%' }}>
-                      <Space align="start" size={12}>
-                        <div style={{ minWidth: 0 }}>
-                          <Text strong>{formatMilestoneDate(item.date)}</Text>
-                          <Paragraph
-                            style={{ margin: 0, overflowWrap: 'anywhere' }}
-                          >
-                            {item.title}
-                          </Paragraph>
-                        </div>
-                        {image && (
-                          <Image
-                            src={image}
-                            alt={item.title}
-                            width={72}
-                            height={54}
-                            style={{ objectFit: 'cover', borderRadius: 6 }}
-                            preview={false}
-                          />
-                        )}
-                      </Space>
+                      <Text strong>{formatMilestoneDate(item.date)}</Text>
+                      <Paragraph
+                        style={{ margin: 0, overflowWrap: 'anywhere' }}
+                      >
+                        {item.title}
+                      </Paragraph>
                     </Checkbox>
+                    {chosen && (
+                      <div style={{ margin: '10px 0 0 24px' }}>
+                        <TimelineShareImageInput
+                          label={`Ảnh mốc ${formatMilestoneDate(item.date)} — ${item.title}`}
+                          file={milestoneImages[item.orderId]}
+                          fallbackUrl={item.imageUrl}
+                          disabled={sending}
+                          onChange={file =>
+                            setMilestoneImages(current => {
+                              const next = { ...current };
+                              if (file) next[item.orderId] = file;
+                              else delete next[item.orderId];
+                              return next;
+                            })
+                          }
+                        />
+                      </div>
+                    )}
                   </List.Item>
                 );
               }}
@@ -265,6 +314,7 @@ const ShareTimelineModal = ({
             <Input.TextArea
               id="timeline-share-content"
               value={content}
+              disabled={sending}
               rows={3}
               maxLength={SHARE_CONTENT_MAX_LENGTH}
               showCount

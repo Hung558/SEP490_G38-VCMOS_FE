@@ -6,7 +6,7 @@ import {
   isSameDayBookingConflict,
 } from '../src/services/AppointmentOrderService/helpers.ts';
 
-// 29/11: the BE refuses a 2nd booking for a pet on a day (Cancelled ones do not
+// 30/11: the BE refuses another active booking (Done / Cancelled do not
 // count) without naming the pet; the form names the pet and the blocking booking
 test('only the BE same-day conflict is rephrased', () => {
   const be = 'Thú cưng này đã có lịch hẹn trong ngày đã chọn';
@@ -19,7 +19,7 @@ test('only the BE same-day conflict is rephrased', () => {
   assert.equal(isSameDayBookingConflict(undefined, undefined), false);
 });
 
-test('the blocking booking is the same pet, same day, not cancelled', () => {
+test('the blocking booking is the same pet, same day and still active', () => {
   const orders = [
     {
       code: 'APT-9DUY93',
@@ -68,5 +68,24 @@ test('the message names the pet, the booking and the day', () => {
   assert.equal(
     buildSameDayBookingMessage({ date: '2026-11-30' }),
     'Trùng lịch: Thú cưng này đã có lịch hẹn ngày 30/11/2026. Vui lòng chọn ngày khác.'
+  );
+});
+
+// BE PR68 permits rebooking after completion, even if another active order follows.
+test('a completed visit does not block rebooking or mask an active order', () => {
+  const completed = {
+    petId: 'bong',
+    date: '2026-11-30',
+    derivedStatus: 'Done',
+    code: 'APT-DONE',
+  };
+  assert.equal(
+    findSameDayBooking([completed], 'bong', '2026-11-30'),
+    undefined
+  );
+  const active = { ...completed, code: 'APT-ACTIVE', derivedStatus: 'Booked' };
+  assert.equal(
+    findSameDayBooking([completed, active], 'bong', '2026-11-30'),
+    active
   );
 });

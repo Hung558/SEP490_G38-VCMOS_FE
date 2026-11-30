@@ -1,4 +1,8 @@
 import api from '../01_axios';
+import {
+  buildTimelineShareRequest,
+  type TimelineShareImages,
+} from './shareImages';
 import { buildCommentBody, buildReportBody } from './helpers';
 import type {
   CommentsQuery,
@@ -107,8 +111,10 @@ const previewTimelineShare = (
 
 /** POST /community-posts/timeline-share: a TimelineShare post waiting for review */
 const createTimelineShare = (
-  payload: TimelineSharePayload
-): Promise<TimelineShareResult> => api.post(apiTimelineShare, payload);
+  payload: TimelineSharePayload,
+  images?: TimelineShareImages
+): Promise<TimelineShareResult> =>
+  api.post(apiTimelineShare, buildTimelineShareRequest(payload, images));
 
 const CommunityService = {
   listPublicPosts,
@@ -126,5 +132,6 @@ const CommunityService = {
 
 export type * from './types';
 export * from './helpers';
+export * from './shareImages';
 export * from './urls';
 export default CommunityService;
