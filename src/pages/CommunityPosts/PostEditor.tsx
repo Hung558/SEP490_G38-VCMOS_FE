@@ -160,6 +160,18 @@ export default function PostEditor({ post, onSaved, onClose }: Props) {
       open
       title={post ? 'Sửa bài viết đang chờ duyệt' : 'Viết bài mới'}
       width={880}
+      style={{ top: 16, margin: '0 auto', paddingBottom: 16 }}
+      styles={{
+        content: {
+          display: 'flex',
+          flexDirection: 'column',
+          maxHeight: 'calc(100dvh - 32px)',
+          overflow: 'hidden',
+        },
+        header: { flexShrink: 0, overflowWrap: 'anywhere', paddingRight: 24 },
+        body: { minHeight: 0, overflowY: 'auto' },
+        footer: { flexShrink: 0 },
+      }}
       onCancel={close}
       footer={null}
       maskClosable={false}
@@ -214,6 +226,7 @@ export default function PostEditor({ post, onSaved, onClose }: Props) {
           <PostImageInput
             label="Ảnh bìa (không bắt buộc)"
             value={draft.image}
+            disabled={saving}
             onChange={image => change({ image })}
             error={errors.image || errors.imageUrl}
           />

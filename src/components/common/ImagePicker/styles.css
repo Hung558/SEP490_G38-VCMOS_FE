@@ -1,0 +1,118 @@
+.image-picker {
+  width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.image-picker__label {
+  display: block;
+  font-weight: 500;
+  margin-bottom: 6px;
+}
+.image-picker__input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.image-picker__dropzone {
+  width: 100%;
+  min-height: 80px;
+  padding: 14px;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: center;
+  border: 1px dashed #64748b;
+  border-radius: 8px;
+  background: #f8fafc;
+  color: #334155;
+  font: inherit;
+  cursor: pointer;
+  white-space: normal;
+  text-align: center;
+}
+.image-picker__dropzone strong {
+  color: #0f766e;
+}
+.image-picker__dropzone:hover:not(:disabled),
+.image-picker--dragging .image-picker__dropzone {
+  background: #f0fdfa;
+  border-color: #0f766e;
+}
+.image-picker__dropzone:focus-visible,
+.image-picker__previews button:focus-visible,
+.image-picker__clear:focus-visible {
+  outline: 3px solid #0d9488;
+  outline-offset: 3px;
+}
+.image-picker[data-disabled] .image-picker__dropzone {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+.image-picker__hint {
+  margin: 6px 0;
+  font-size: 12px;
+  color: #475569;
+}
+.image-picker__previews {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+}
+.image-picker__previews li {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  width: 116px;
+  max-width: 100%;
+  min-width: 0;
+}
+.image-picker__previews img {
+  display: block;
+  width: 116px;
+  max-width: 100%;
+  height: 84px;
+  object-fit: cover;
+  border-radius: 6px;
+  border: 1px solid #cbd5e1;
+}
+.image-picker__filename {
+  width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: #334155;
+}
+.image-picker__previews button,
+.image-picker__clear {
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  padding: 4px 8px;
+  color: #0f766e;
+  background: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+.image-picker__previews button:disabled,
+.image-picker__clear:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+.image-picker__error {
+  color: #b42318;
+  font-size: 13px;
+}
+@media (max-width: 480px) {
+  .image-picker__dropzone {
+    flex-direction: column;
+    gap: 6px;
+  }
+}
