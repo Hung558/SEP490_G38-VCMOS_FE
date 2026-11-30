@@ -1,5 +1,6 @@
 export type CageSize = 'S' | 'M' | 'L' | 'XL';
 export type CageStatus = 'Available' | 'Occupied';
+export type CageQueryStatus = CageStatus | 'Deleted';
 /** InpatientWard = khu nội trú; Holding = khu chuồng chờ */
 export type CageZone = 'Holding' | 'InpatientWard';
 
@@ -15,6 +16,7 @@ export interface Cage {
   gridCol?: number;
   isIsolated: boolean;
   status: CageStatus;
+  deletedAt?: string | null;
   createdAt?: string;
   updatedAt?: string;
   __v?: number;
@@ -66,7 +68,7 @@ export type CageSort =
   | '-updatedAt';
 
 export interface CageListParams {
-  status?: CageStatus;
+  status?: CageQueryStatus;
   size?: CageSize;
   isIsolated?: boolean;
   page?: number;
