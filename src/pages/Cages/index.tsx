@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { Cage } from '@/services/CageService';
+import type { Cage, CageFormValues } from '@/services/CageService';
 import { Button, Card, Segmented, Space } from 'antd';
 import PageTitle from '@/components/common/PageTitle';
 import {
@@ -22,11 +22,6 @@ import CageSummaryBar from './components/CageSummaryBar';
 
 type CageView = 'board' | 'history' | 'list';
 
-/**
- * One page for everything about cages. Clinic staff work on the board (SCR-19) and
- * look back in the assignment history; Admin keeps the cage catalogue (CRUD) and a
- * read-only board (Admin cannot read assignments).
- */
 const VIEW_OPTIONS = {
   staff: [
     { value: 'board', label: 'Sơ đồ', icon: <AppstoreOutlined /> },
@@ -50,9 +45,7 @@ const PAGE_SIZE = 10;
 
 const CagesPage = () => {
   const state = useCageManagement({ pageSize: PAGE_SIZE });
-  const [view, setView] = useState<CageView>(() =>
-    state.isAdmin ? 'list' : 'board'
-  );
+  const [view, setView] = useState<CageView>('board');
   // Available cage being filled from the board ("Xếp thú cưng")
   const [assigningCage, setAssigningCage] = useState<Cage | null>(null);
   const board = useCageBoard({
@@ -60,8 +53,21 @@ const CagesPage = () => {
     // GET /cage-assignments is open to clinic staff only (Admin gets 403)
     canSeeOccupants: !state.isAdmin,
     isReceptionist: state.isReceptionist,
+    isVeterinarian: state.isVeterinarian,
     canAssign: state.canAssign,
   });
+
+  const submitForm = async (values: CageFormValues) => {
+    const saved = await state.submitForm(values);
+    if (view === 'board') void board.refresh();
+    return saved;
+  };
+
+  const deleteCage = async () => {
+    const deleted = await state.deleteCage();
+    void board.refresh();
+    return deleted;
+  };
 
   return (
     <PageWrapper>
@@ -90,7 +96,7 @@ const CagesPage = () => {
 
           {view === 'board' ? (
             <CageBoard
-              cages={board.cages}
+              layout={board.layout}
               assignmentsByCage={board.assignmentsByCage}
               occupants={board.occupants}
               cageHistory={board.cageHistory}
@@ -98,9 +104,11 @@ const CagesPage = () => {
               error={board.error}
               lastUpdated={board.lastUpdated}
               mutating={board.mutating}
-              canSeeOccupants={!state.isAdmin}
+              isAdmin={state.isAdmin}
+              onCreate={state.openCreateForm}
+              onEdit={state.openEditForm}
               canAssign={state.canAssign}
-              canRelease={state.isReceptionist}
+              canRelease={board.canReleaseCage}
               onRefresh={() => void board.refresh()}
               onAssign={setAssigningCage}
               onRelease={(cage, assignment) =>
@@ -116,7 +124,7 @@ const CagesPage = () => {
                   <Button
                     type="primary"
                     icon={<PlusOutlined />}
-                    onClick={state.openCreateForm}
+                    onClick={() => state.openCreateForm()}
                   >
                     Thêm chuồng
                   </Button>
@@ -183,11 +191,14 @@ const CagesPage = () => {
           open={state.formOpen}
           mode={state.formMode}
           editingCage={state.editingCage}
+          creatingAt={state.creatingAt}
+          onBoard={view === 'board'}
+          onDelete={deleteCage}
           saving={state.saving}
           fieldErrors={state.formFieldErrors}
           generalError={state.formGeneralError}
           onCancel={state.closeForm}
-          onSubmit={state.submitForm}
+          onSubmit={submitForm}
         />
       )}
     </PageWrapper>

@@ -42,6 +42,8 @@ import AppointmentOrderService, {
   getOwnerCancelState,
   getVietnamTodayString,
   OWNER_CANCEL_DEADLINE_MESSAGE,
+  OVERDUE_LABEL,
+  OVERDUE_DESCRIPTION,
 } from '@/services/AppointmentOrderService';
 import type { OnlineAppointment, AppointmentStatus } from '@/types';
 import AppointmentDetailModal from './components/AppointmentDetailModal';
@@ -670,7 +672,12 @@ const DashboardPage: React.FC = () => {
         const tag = inpatient ? (
           <Tag color="geekblue">{INPATIENT_STAY_LABEL}</Tag>
         ) : (
-          <Tag color={getAppointmentStatusColor(derivedStatus)}>
+          <Tag
+            color={getAppointmentStatusColor(derivedStatus)}
+            title={
+              derivedStatus === 'Overdue' ? OVERDUE_DESCRIPTION : undefined
+            }
+          >
             {getOrderStatusText(record)}
           </Tag>
         );
@@ -1098,13 +1105,17 @@ const DashboardPage: React.FC = () => {
                 }}
                 options={[
                   { label: 'Tất cả trạng thái', value: '' },
-                  { label: 'Đã đặt (Booked)', value: 'Booked' },
-                  { label: 'Đã tiếp nhận (CheckedIn)', value: 'CheckedIn' },
-                  { label: 'Đang thực hiện (InProgress)', value: 'InProgress' },
-                  { label: 'Chờ chủ đón (WaitOwner)', value: 'WaitOwner' },
-                  { label: 'Hoàn tất (Done)', value: 'Done' },
-                  { label: 'Đã hủy (Cancelled)', value: 'Cancelled' },
-                  { label: 'Quá hạn (Overdue)', value: 'Overdue' },
+                  { label: 'Đã đặt', value: 'Booked' },
+                  { label: 'Đã tiếp nhận', value: 'CheckedIn' },
+                  { label: 'Đang thực hiện', value: 'InProgress' },
+                  { label: 'Chờ chủ đón', value: 'WaitOwner' },
+                  { label: 'Hoàn tất', value: 'Done' },
+                  { label: 'Đã hủy', value: 'Cancelled' },
+                  {
+                    label: OVERDUE_LABEL,
+                    value: 'Overdue',
+                    title: OVERDUE_DESCRIPTION,
+                  },
                 ]}
               />
 

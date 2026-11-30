@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Alert, Button, Descriptions, Image, Skeleton, Typography } from 'antd';
 import dayjs from 'dayjs';
-import { extractApiError } from '@/services/AppointmentServiceService';
+import { displayRoomName } from '@/services/RoomService';
 import SubtaskRequestService, {
+  getSubtaskError,
   populated,
   safeSubtaskImageUrl,
   type SubtaskRequest,
@@ -18,9 +19,18 @@ export const SubtaskDetails = ({
   showOrderNote?: boolean;
 }) => {
   const order = populated(populated(task.appointmentServiceId)?.orderId);
+  const room = populated(task.roomId);
   const image = safeSubtaskImageUrl(task.resultImageUrl);
   return (
     <Descriptions size="small" column={1} bordered>
+      {task.code && (
+        <Descriptions.Item label="Mã phiếu">{task.code}</Descriptions.Item>
+      )}
+      {room && (
+        <Descriptions.Item label="Phòng tiếp nhận">
+          {displayRoomName(room.name)}
+        </Descriptions.Item>
+      )}
       <Descriptions.Item label="Hướng dẫn">
         <Paragraph style={{ whiteSpace: 'pre-wrap', margin: 0 }}>
           {task.instructions || 'Không có'}
@@ -79,7 +89,10 @@ export const SubtaskDetailLoader = ({
       })
       .catch(err => {
         if (!controller.signal.aborted)
-          setError(extractApiError(err, 'Không tải được chi tiết.').message);
+          setError(
+            getSubtaskError(err, 'Không tải được chi tiết phiếu chỉ định.')
+              .message
+          );
       });
     return () => controller.abort();
   }, [id, revision]);

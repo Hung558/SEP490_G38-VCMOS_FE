@@ -1,5 +1,8 @@
 import type { Cage } from '@/types';
-import { canCageHoldPet } from '../../../services/CageService/helpers.ts';
+import {
+  canCageHoldPet,
+  formatCageChoice,
+} from '../../../services/CageService/helpers.ts';
 
 export const getReceptionCageChoices = (
   cages: readonly Cage[],
@@ -12,5 +15,4 @@ export const getReceptionCageChoices = (
       canCageHoldPet(cage, petWeight, requiresIsolation)
   );
 
-export const receptionCageLabel = (cage: Cage) =>
-  `${cage.label} - Size ${cage.size}${cage.isIsolated ? ' [Cách ly]' : ''}`;
+export const receptionCageLabel = formatCageChoice;

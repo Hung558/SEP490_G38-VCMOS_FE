@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Alert, Checkbox, Form, Modal, Select, Space, Typography } from 'antd';
 import { BuildOutlined } from '@ant-design/icons';
 import type { Cage, StaffAppointment } from '@/types';
-import CageService from '@/services/CageService';
+import CageService, { formatCageChoice } from '@/services/CageService';
 import PetService from '@/services/PetService';
 import { getAppointmentPetName } from '@/services/AppointmentOrderService';
 import {
@@ -208,7 +208,8 @@ const CageAssignmentModal = ({
               label: group.title,
               title: group.title,
               options: group.choices.map(({ cage: c }) => ({
-                label: `${c.label} - Cỡ ${c.size}${c.isIsolated ? ' [Cách ly]' : ''}`,
+                label: formatCageChoice(c),
+                title: formatCageChoice(c),
                 value: c._id,
               })),
             }))}
@@ -218,7 +219,7 @@ const CageAssignmentModal = ({
         {!loading && !loadError && fitting.length === 0 && (
           <Alert
             message="Không có chuồng trống phù hợp"
-            description={`Không còn chuồng ${requiresIsolation ? 'cách ly' : 'thường'} trống đủ cỡ (bán trú) cho thú cưng này. Giải phóng chuồng ở Sơ đồ chuồng trước.`}
+            description={`Không còn chuồng ${requiresIsolation ? 'cách ly' : 'thường'} trống đủ cỡ trong khu chuồng chờ. Giải phóng chuồng ở Sơ đồ chuồng trước.`}
             type="warning"
             showIcon
           />

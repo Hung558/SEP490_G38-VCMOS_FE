@@ -1,7 +1,18 @@
 import api from '../01_axios';
-import { apiStaffList } from './urls';
+import { apiStaffList, apiStaffQueue } from './urls';
 import { buildStaffQuery } from './helpers';
-import type { ListStaffParams, ListStaffResponse, StaffMember } from '@/types';
+import type {
+  ListStaffParams,
+  ListStaffResponse,
+  StaffMember,
+  VetQueueResponse,
+} from '@/types';
+
+const getVetQueue = (
+  staffId: string,
+  options?: { signal?: AbortSignal }
+): Promise<VetQueueResponse> =>
+  api.get(apiStaffQueue(staffId), { signal: options?.signal });
 
 /**
  * Danh sách Bác sĩ thú y / Groomer (mọi vai trò đã đăng nhập), mặc định chỉ lấy Active
@@ -43,6 +54,7 @@ const listAvailableStaff = async (
     time?: string | null;
     serviceId?: string;
     role?: ListStaffParams['role'];
+    includeWorkload?: boolean;
   },
   options?: { signal?: AbortSignal }
 ): Promise<StaffMember[]> => {
@@ -53,6 +65,7 @@ const listAvailableStaff = async (
       time: params.time || undefined,
       serviceId: params.serviceId,
       role: params.role,
+      includeWorkload: params.includeWorkload,
       limit: 100,
     },
     options
@@ -64,6 +77,7 @@ const StaffService = {
   listStaff,
   listStaffForDate,
   listAvailableStaff,
+  getVetQueue,
 };
 
 export * from './urls';

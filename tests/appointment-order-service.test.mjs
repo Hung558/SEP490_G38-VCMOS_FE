@@ -30,7 +30,7 @@ test('getAppointmentStatusLabel maps known statuses to Vietnamese labels', () =>
   assert.equal(helpers.getAppointmentStatusLabel('WaitOwner'), 'Chờ chủ đón');
   assert.equal(helpers.getAppointmentStatusLabel('Done'), 'Hoàn tất');
   assert.equal(helpers.getAppointmentStatusLabel('Cancelled'), 'Đã hủy');
-  assert.equal(helpers.getAppointmentStatusLabel('Overdue'), 'Quá hạn');
+  assert.equal(helpers.getAppointmentStatusLabel('Overdue'), 'Chưa đến - quá thời gian');
   assert.equal(helpers.getAppointmentStatusLabel('Unknown'), 'Unknown');
   assert.equal(helpers.getAppointmentStatusLabel(undefined), 'Không xác định');
 });

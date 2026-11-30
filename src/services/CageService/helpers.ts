@@ -4,6 +4,7 @@ import type {
   CageFieldErrors,
   CageFormValues,
   CageListParams,
+  CagePosition,
   CageSize,
   CageSort,
   CageStatus,
@@ -61,13 +62,13 @@ export const CAGE_SORTS: CageSort[] = [
 ];
 
 export const cageStatusLabels: Record<CageStatus, string> = {
-  Available: 'Sẵn sàng',
-  Occupied: 'Đang sử dụng',
+  Available: 'Trống',
+  Occupied: 'Đang có thú',
 };
 
 export const cageStatusColors: Record<CageStatus, string> = {
   Available: 'green',
-  Occupied: 'orange',
+  Occupied: 'red',
 };
 
 export const cageSizeLabels: Record<CageSize, string> = {
@@ -79,22 +80,48 @@ export const cageSizeLabels: Record<CageSize, string> = {
 
 export const CAGE_ZONES: CageZone[] = ['InpatientWard', 'Holding'];
 
-/** 29/11: the BE zones as the clinic names them (InpatientWard / Holding) */
 export const cageZoneLabels: Record<CageZone, string> = {
-  InpatientWard: 'Nội trú',
-  Holding: 'Bán trú',
+  InpatientWard: 'Khu Nội trú',
+  Holding: 'Khu Chuồng chờ',
 };
 
-/**
- * Only two kinds (user, 29/11): a cage not marked Nội trú is Bán trú. Older
- * cages created before the zone field have none and count as Bán trú; saving
- * them once in "Sửa" writes Holding.
- */
+/** Cages created before zones were introduced are shown in the holding area. */
 export const getCageZone = (zone?: string | null): CageZone =>
   zone === 'InpatientWard' ? 'InpatientWard' : 'Holding';
 
 export const getCageZoneLabel = (zone?: string | null): string =>
   cageZoneLabels[getCageZone(zone)];
+
+export const isCageCoordinate = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
+
+export const hasCageCoordinates = <T extends Pick<Cage, 'gridRow' | 'gridCol'>>(
+  cage: T
+): cage is T & Pick<CagePosition, 'gridRow' | 'gridCol'> =>
+  isCageCoordinate(cage.gridRow) && isCageCoordinate(cage.gridCol);
+
+export const formatCageCoordinates = (row: number, col: number) =>
+  `Hàng ${row} - Cột ${col}`;
+
+export const formatCageSizeAndWeight = (
+  cage: Pick<Cage, 'size' | 'maxWeightKg'>
+) => {
+  const limit = cage.maxWeightKg ?? CAGE_MAX_WEIGHT_BY_SIZE[cage.size];
+  return `Cỡ ${cage.size} · ${Number.isFinite(limit) ? `≤ ${limit} kg` : 'Không giới hạn tải trọng'}`;
+};
+
+export const formatCageChoice = (cage: Cage) =>
+  [
+    cage.label,
+    getCageZoneLabel(cage.zone),
+    hasCageCoordinates(cage)
+      ? formatCageCoordinates(cage.gridRow, cage.gridCol)
+      : 'Chưa có vị trí trên sơ đồ',
+    formatCageSizeAndWeight(cage),
+    cage.isIsolated && 'Cách ly',
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
 export const cageIsolationLabels: Record<string, string> = {
   true: 'Có cách ly',
@@ -128,7 +155,7 @@ export const validateCageSize = (value: unknown): string | undefined => {
 export const validateCageIsolation = (value: unknown): string | undefined => {
   if (value === undefined || value === null) return undefined;
   if (typeof value !== 'boolean') {
-    return 'Trạng thái cách ly phải là true hoặc false';
+    return 'Trạng thái cách ly không hợp lệ';
   }
   return undefined;
 };
@@ -137,16 +164,39 @@ export const validateCageIsolation = (value: unknown): string | undefined => {
 export const validateCageStatus = (value: unknown): string | undefined => {
   if (!value) return undefined;
   if (!CAGE_STATUSES.includes(value as CageStatus)) {
-    return 'Trạng thái chuồng phải là một trong: Available, Occupied';
+    return 'Trạng thái chuồng không hợp lệ';
   }
   return undefined;
+};
+
+const validateCagePosition = (values: CageFormValues, required: boolean) => {
+  const errors: CageFieldErrors = {};
+  if (
+    (required || values.gridRow !== undefined) &&
+    !isCageCoordinate(values.gridRow)
+  ) {
+    errors.gridRow = 'Hàng phải là số nguyên dương';
+  }
+  if (
+    (required || values.gridCol !== undefined) &&
+    !isCageCoordinate(values.gridCol)
+  ) {
+    errors.gridCol = 'Cột phải là số nguyên dương';
+  }
+  if (
+    values.maxWeightKg != null &&
+    (!Number.isFinite(values.maxWeightKg) || values.maxWeightKg <= 0)
+  ) {
+    errors.maxWeightKg = 'Tải trọng tối đa phải lớn hơn 0 kg';
+  }
+  return errors;
 };
 
 /** Kiểm tra toàn bộ form tạo mới chuồng */
 export const validateCageCreateForm = (
   values: CageFormValues
 ): CageFieldErrors => {
-  const errors: CageFieldErrors = {};
+  const errors = validateCagePosition(values, true);
 
   const labelError = validateCageLabel(values.label);
   if (labelError) errors.label = labelError;
@@ -167,13 +217,9 @@ export const validateCageCreateForm = (
 export const validateCageUpdateForm = (
   values: CageFormValues
 ): CageFieldErrors => {
-  const errors: CageFieldErrors = {};
+  const errors = validateCagePosition(values, false);
 
-  const hasAnyField =
-    values.label !== undefined ||
-    values.size !== undefined ||
-    values.isIsolated !== undefined ||
-    values.status !== undefined;
+  const hasAnyField = Object.values(values).some(value => value !== undefined);
 
   if (!hasAnyField) {
     errors._form = 'Cần cung cấp ít nhất một trường để cập nhật';
@@ -250,9 +296,13 @@ export const buildCageCreatePayload = (
     size: values.size as CageSize,
     zone:
       values.zone && CAGE_ZONES.includes(values.zone) ? values.zone : 'Holding',
+    gridRow: values.gridRow as number,
+    gridCol: values.gridCol as number,
     isIsolated: Boolean(values.isIsolated),
     status: values.status || 'Available',
   };
+  if (values.maxWeightKg !== undefined)
+    payload.maxWeightKg = values.maxWeightKg;
   return payload;
 };
 
@@ -273,6 +323,11 @@ export const buildCageUpdatePayload = (
   if (values.zone !== undefined && CAGE_ZONES.includes(values.zone)) {
     payload.zone = values.zone;
   }
+
+  if (isCageCoordinate(values.gridRow)) payload.gridRow = values.gridRow;
+  if (isCageCoordinate(values.gridCol)) payload.gridCol = values.gridCol;
+  if (values.maxWeightKg !== undefined)
+    payload.maxWeightKg = values.maxWeightKg;
 
   if (typeof values.isIsolated === 'boolean') {
     payload.isIsolated = values.isIsolated;
@@ -314,15 +369,25 @@ export const extractApiError = (
   const status = maybeAxios?.response?.status;
   const resData = maybeAxios?.response?.data;
 
-  let message =
+  const localize = (message: string) =>
+    message
+      .replace(
+        /\s*\((?:gridRow, gridCol|gridRow|gridCol|zone|Occupied|BR-22)\)/g,
+        ''
+      )
+      .replace('phải là một trong: Holding, InpatientWard', 'không hợp lệ')
+      .replace('phải là một trong: Available, Occupied', 'không hợp lệ')
+      .replace('phải là true hoặc false', 'không hợp lệ');
+  let message = localize(
     resData?.message ||
-    resData?.error ||
-    maybeAxios?.message ||
-    'Đã xảy ra lỗi khi thực hiện thao tác';
+      resData?.error ||
+      'Không thể thực hiện thao tác. Vui lòng thử lại.'
+  );
 
   if (Array.isArray(resData?.errors)) {
-    for (const err of resData.errors) {
-      if (typeof err === 'string') {
+    for (const rawError of resData.errors) {
+      if (typeof rawError === 'string') {
+        const err = localize(rawError);
         errors.push(err);
         if (err.includes('Nhãn chuồng')) {
           fieldErrors.label = err;
@@ -330,6 +395,12 @@ export const extractApiError = (
           fieldErrors.size = err;
         } else if (err.includes('Khu vực chuồng')) {
           fieldErrors.zone = err;
+        } else if (err.startsWith('Hàng lưới')) {
+          fieldErrors.gridRow = err;
+        } else if (err.startsWith('Cột lưới')) {
+          fieldErrors.gridCol = err;
+        } else if (err.startsWith('Tải trọng')) {
+          fieldErrors.maxWeightKg = err;
         } else if (err.includes('cách ly')) {
           fieldErrors.isIsolated = err;
         } else if (err.includes('Trạng thái chuồng')) {
@@ -339,8 +410,7 @@ export const extractApiError = (
     }
   }
 
-  if (status === 409 || message.includes('đã tồn tại')) {
-    message = 'Nhãn chuồng đã tồn tại';
+  if (status === 409 && message.startsWith('Nhãn chuồng')) {
     fieldErrors.label = message;
   } else if (status === 403) {
     message = 'Bạn không có quyền thực hiện chức năng này';

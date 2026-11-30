@@ -63,8 +63,8 @@ test('validateCageIsolation enforces boolean when provided', () => {
   assert.equal(helpers.validateCageIsolation(false), undefined);
   assert.equal(helpers.validateCageIsolation(undefined), undefined);
   assert.equal(helpers.validateCageIsolation(null), undefined);
-  assert.match(helpers.validateCageIsolation('true'), /true hoặc false/);
-  assert.match(helpers.validateCageIsolation(1), /true hoặc false/);
+  assert.match(helpers.validateCageIsolation('true'), /cách ly không hợp lệ/);
+  assert.match(helpers.validateCageIsolation(1), /cách ly không hợp lệ/);
 });
 
 test('validateCageStatus enforces Available or Occupied', () => {
@@ -73,7 +73,7 @@ test('validateCageStatus enforces Available or Occupied', () => {
   assert.equal(helpers.validateCageStatus(undefined), undefined);
   assert.match(
     helpers.validateCageStatus('Unknown'),
-    /một trong: Available, Occupied/
+    /chuồng không hợp lệ/
   );
 });
 
@@ -81,10 +81,14 @@ test('validateCageCreateForm validates all required fields', () => {
   const invalid = helpers.validateCageCreateForm({});
   assert.ok(invalid.label);
   assert.ok(invalid.size);
+  assert.ok(invalid.gridRow);
+  assert.ok(invalid.gridCol);
 
   const valid = helpers.validateCageCreateForm({
     label: 'A-01',
     size: 'M',
+    gridRow: 1,
+    gridCol: 2,
     isIsolated: false,
     status: 'Available',
   });
@@ -101,6 +105,9 @@ test('validateCageUpdateForm requires at least one field and validates provided 
   const validSingle = helpers.validateCageUpdateForm({ isIsolated: true });
   assert.deepEqual(validSingle, {});
 
+  const invalidPosition = helpers.validateCageUpdateForm({ gridRow: 0, gridCol: 1.5, maxWeightKg: -1 });
+  assert.ok(invalidPosition.gridRow && invalidPosition.gridCol && invalidPosition.maxWeightKg);
+
   const validFull = helpers.validateCageUpdateForm({
     label: 'B-02',
     size: 'L',
@@ -114,18 +121,23 @@ test('buildCageCreatePayload whitelists only documented fields', () => {
   const payload = helpers.buildCageCreatePayload({
     label: '  C-03  ',
     size: 'XL',
+    gridRow: 2,
+    gridCol: 4,
+    maxWeightKg: 40,
     isIsolated: true,
     status: 'Occupied',
   });
-  // 29/11: a new cage is Bán trú (Holding) unless the admin turns on Nội trú
   assert.deepEqual(payload, {
     label: 'C-03',
     size: 'XL',
     zone: 'Holding',
+    gridRow: 2,
+    gridCol: 4,
+    maxWeightKg: 40,
     isIsolated: true,
     status: 'Occupied',
   });
-  assert.equal(Object.keys(payload).length, 5);
+  assert.equal(Object.keys(payload).length, 8);
   assert.equal(
     helpers.buildCageCreatePayload({
       label: 'N-01',
@@ -141,11 +153,11 @@ test('buildCageCreatePayload whitelists only documented fields', () => {
   );
 });
 
-test('zone labels: only Nội trú and Bán trú; anything not Nội trú is Bán trú', () => {
-  assert.equal(helpers.getCageZoneLabel('InpatientWard'), 'Nội trú');
-  assert.equal(helpers.getCageZoneLabel('Holding'), 'Bán trú');
+test('zone labels use the two areas and support cages without a zone', () => {
+  assert.equal(helpers.getCageZoneLabel('InpatientWard'), 'Khu Nội trú');
+  assert.equal(helpers.getCageZoneLabel('Holding'), 'Khu Chuồng chờ');
   for (const zone of [undefined, null, '', 'Ward'])
-    assert.equal(helpers.getCageZoneLabel(zone), 'Bán trú');
+    assert.equal(helpers.getCageZoneLabel(zone), 'Khu Chuồng chờ');
 });
 
 test('buildCageUpdatePayload includes only provided fields with trimmed label', () => {
@@ -169,6 +181,8 @@ test('buildCageUpdatePayload includes only provided fields with trimmed label', 
     zone: 'InpatientWard',
   });
   assert.deepEqual(helpers.buildCageUpdatePayload({ zone: 'Ward' }), {});
+  const moved = { gridRow: 3, gridCol: 1, maxWeightKg: null };
+  assert.deepEqual(helpers.buildCageUpdatePayload(moved), moved);
 });
 
 test('buildCageQuery serializes boolean to string and strips empty filters', () => {
@@ -208,6 +222,16 @@ test('extractApiError extracts 409 duplicate label, 400 validation and 403 messa
   assert.equal(dupErr.status, 409);
   assert.equal(dupErr.message, 'Nhãn chuồng đã tồn tại');
   assert.equal(dupErr.fieldErrors.label, 'Nhãn chuồng đã tồn tại');
+
+  for (const [message, expected] of [
+    ['Vị trí ô (gridRow, gridCol) trong khu vực này đã có chuồng khác', 'Vị trí ô trong khu vực này đã có chuồng khác'],
+    ['Không thể xóa chuồng đang có thú cưng (Occupied)', 'Không thể xóa chuồng đang có thú cưng'],
+    ['Chuồng đã có lịch sử sử dụng/phân công, không thể xóa để bảo toàn dữ liệu kiểm toán (BR-22)', 'Chuồng đã có lịch sử sử dụng/phân công, không thể xóa để bảo toàn dữ liệu kiểm toán'],
+  ]) {
+    const conflict = helpers.extractApiError({ response: { status: 409, data: { message } } });
+    assert.equal(conflict.message, expected);
+    assert.deepEqual(conflict.fieldErrors, {});
+  }
 
   const valErr = helpers.extractApiError({
     response: {

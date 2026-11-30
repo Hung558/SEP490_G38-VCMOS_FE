@@ -9,7 +9,7 @@ import {
   Spin,
   Typography,
 } from 'antd';
-import type { Cage } from '@/services/CageService';
+import { formatCageChoice, type Cage } from '@/services/CageService';
 import {
   extractApiError,
   getAppointmentPetName,
@@ -102,7 +102,7 @@ const CageBoardActionModal = ({
   return (
     <Modal
       open
-      title={`Xếp thú cưng vào chuồng ${cage.label}`}
+      title={`Xếp thú cưng vào chuồng ${formatCageChoice(cage)}`}
       okText="Xếp vào chuồng"
       cancelText="Hủy bỏ"
       onOk={handleOk}

@@ -1,3 +1,4 @@
+import { OVERDUE_LABEL } from '../../../services/AppointmentOrderService/helpers.ts';
 // Pure layout helpers of the shared staff calendar (SCR-17). Relative imports
 // only, so node:test can load this file directly.
 import type { StaffAppointment } from '../../../types/api/appointment.api.ts';
@@ -89,7 +90,7 @@ export const SCHEDULE_STATUS_STYLES: Record<
   },
   Overdue: {
     status: 'Overdue',
-    label: 'Quá hạn',
+    label: OVERDUE_LABEL,
     color: '#b91c1c',
     background: '#fee2e2',
   },

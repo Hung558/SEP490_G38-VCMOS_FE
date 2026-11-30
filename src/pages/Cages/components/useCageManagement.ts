@@ -14,6 +14,7 @@ import CageService, {
   type Cage,
   type CageFormValues,
   type CageListParams,
+  type CagePosition,
   type CageSize,
   type CageSort,
   type CageStatus,
@@ -37,6 +38,7 @@ export const useCageManagement = ({ pageSize }: UseCageManagementOptions) => {
   const role = normalizeRole(effectiveUser?.role || effectiveUser?.systemRole);
   const isAdmin = role === 'Admin';
   const isReceptionist = role === 'Receptionist';
+  const isVeterinarian = role === 'Veterinarian';
 
   // List states
   const [cages, setCages] = useState<Cage[]>([]);
@@ -60,6 +62,7 @@ export const useCageManagement = ({ pageSize }: UseCageManagementOptions) => {
   // Form states (Admin only)
   const [formOpen, setFormOpen] = useState(false);
   const [formMode, setFormMode] = useState<'create' | 'edit'>('create');
+  const [creatingAt, setCreatingAt] = useState<CagePosition | null>(null);
   const [editingCage, setEditingCage] = useState<Cage | null>(null);
   const [saving, setSaving] = useState(false);
   const [formFieldErrors, setFormFieldErrors] = useState<
@@ -208,9 +211,10 @@ export const useCageManagement = ({ pageSize }: UseCageManagementOptions) => {
   };
 
   // Create & Edit workflows (Admin only)
-  const openCreateForm = () => {
+  const openCreateForm = (position?: CagePosition) => {
     if (!isAdmin) return;
     setFormMode('create');
+    setCreatingAt(position ?? null);
     setEditingCage(null);
     setFormFieldErrors({});
     setFormGeneralError(null);
@@ -220,6 +224,7 @@ export const useCageManagement = ({ pageSize }: UseCageManagementOptions) => {
   const openEditForm = (cage: Cage) => {
     if (!isAdmin) return;
     setFormMode('edit');
+    setCreatingAt(null);
     setEditingCage(cage);
     setFormFieldErrors({});
     setFormGeneralError(null);
@@ -228,12 +233,14 @@ export const useCageManagement = ({ pageSize }: UseCageManagementOptions) => {
 
   const closeForm = () => {
     setFormOpen(false);
+    setCreatingAt(null);
     setEditingCage(null);
     setFormFieldErrors({});
     setFormGeneralError(null);
   };
 
   const submitForm = async (values: CageFormValues): Promise<boolean> => {
+    if (saving) return false;
     if (!isAdmin) {
       toast.error('Bạn không có quyền thực hiện chức năng này');
       return false;
@@ -268,7 +275,11 @@ export const useCageManagement = ({ pageSize }: UseCageManagementOptions) => {
         return true;
       } else {
         if (!editingCage?._id) return false;
-        const payload = buildCageUpdatePayload(values);
+        const payload = buildCageUpdatePayload(
+          editingCage.status === 'Occupied'
+            ? { label: values.label, status: values.status }
+            : values
+        );
         const response = await CageService.updateCage(editingCage._id, payload);
         toast.success(response?.message || 'Cập nhật chuồng thành công');
         closeForm();
@@ -286,6 +297,25 @@ export const useCageManagement = ({ pageSize }: UseCageManagementOptions) => {
     }
   };
 
+  const deleteCage = async (): Promise<boolean> => {
+    if (!isAdmin || saving || editingCage?.status !== 'Available') return false;
+    setSaving(true);
+    setFormGeneralError(null);
+    setFormFieldErrors({});
+    try {
+      await CageService.deleteCage(editingCage._id);
+      toast.success('Đã xóa chuồng khỏi sơ đồ');
+      closeForm();
+      void fetchCages();
+      return true;
+    } catch (err: unknown) {
+      setFormGeneralError(extractApiError(err).message);
+      return false;
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const hasFilters = Boolean(
     status || size || isIsolated !== undefined || sort
   );
@@ -293,6 +323,7 @@ export const useCageManagement = ({ pageSize }: UseCageManagementOptions) => {
   return {
     isAdmin,
     isReceptionist,
+    isVeterinarian,
     canAssign: canAssignCages(role),
     cages,
     total,
@@ -321,6 +352,7 @@ export const useCageManagement = ({ pageSize }: UseCageManagementOptions) => {
     formOpen,
     formMode,
     editingCage,
+    creatingAt,
     saving,
     formFieldErrors,
     formGeneralError,
@@ -328,5 +360,6 @@ export const useCageManagement = ({ pageSize }: UseCageManagementOptions) => {
     openEditForm,
     closeForm,
     submitForm,
+    deleteCage,
   };
 };

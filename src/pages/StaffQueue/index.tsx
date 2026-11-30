@@ -8,6 +8,7 @@ import {
   Segmented,
   Space,
   Table,
+  Tabs,
   Tag,
   Typography,
 } from 'antd';
@@ -67,20 +68,13 @@ import {
 import QueueCageModal from './components/QueueCageModal';
 import GroomingNoteModal from './components/GroomingNoteModal';
 import GroomingNoteHistoryModal from './components/GroomingNoteHistoryModal';
-import { useAssignedSubtasks } from './components/AssignedSubtasks';
+import AssignedSubtasks from './components/AssignedSubtasks';
 import QueueServiceSubtasks from './components/QueueServiceSubtasks';
 import {
   buildWorkRows,
   filterWorkRows,
   summarizeWork,
-  type WorkRow,
-  type WorkSourceFilter,
 } from './components/groomerWork';
-import {
-  populated,
-  SUBTASK_STATUSES,
-  type SubtaskRequest,
-} from '@/services/SubtaskRequestService';
 import { StatGrid, StatTile } from '@/components/dashboard';
 import PageTitle from '@/components/common/PageTitle';
 
@@ -111,14 +105,6 @@ const StaffQueuePage = () => {
   const isGroomer = role === 'Groomer';
   const userId = user?._id ?? storedUser?._id;
   const [subtaskServiceId, setSubtaskServiceId] = useState<string>();
-  // 24/11: the services the receptionist assigned and the tasks a vet handed
-  // over during an exam, in one list for vets ("Hàng đợi khám") and groomers
-  // ("Hàng đợi spa")
-  const subtasks = useAssignedSubtasks({ userId, enabled: isVet || isGroomer });
-  const refreshSubtasksRef = useRef(subtasks.refresh);
-  refreshSubtasksRef.current = subtasks.refresh;
-  const [source, setSource] = useState<WorkSourceFilter>('all');
-
   const [items, setItems] = useState<MyQueueItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -172,7 +158,6 @@ const StaffQueuePage = () => {
         !groomingUpdateRef.current
       ) {
         fetchQueue(true);
-        void refreshSubtasksRef.current({ silent: true });
       }
     }, POLL_MS);
     return () => {
@@ -193,21 +178,15 @@ const StaffQueuePage = () => {
         : `ngày ${dayjs(range.from).format('DD/MM/YYYY')}`
       : `từ ${dayjs(range.from).format('DD/MM')} đến ${dayjs(range.to).format('DD/MM/YYYY')}`;
 
-  const workRows = useMemo(
-    () => buildWorkRows(items, subtasks.items),
-    [items, subtasks.items]
-  );
-  const workVisible = useMemo(
-    () => filterWorkRows(workRows, { view, source, range }),
-    [workRows, view, source, range]
-  );
-  const work = summarizeWork(workRows, range, source);
-  // Services on screen; handed-over tasks already carry their pet
+  const workRows = useMemo(() => buildWorkRows(items, []), [items]);
   const visibleServices = useMemo(
     () =>
-      workVisible.flatMap(row => (row.kind === 'service' ? [row.item] : [])),
-    [workVisible]
+      filterWorkRows(workRows, { view, source: 'booked', range }).flatMap(
+        row => (row.kind === 'service' ? [row.item] : [])
+      ),
+    [workRows, view, range]
   );
+  const work = summarizeWork(workRows, range, 'booked');
 
   // Pet name and species for the rows on screen, one request per pet
   useEffect(() => {
@@ -608,150 +587,42 @@ const StaffQueuePage = () => {
     </Tag>
   );
 
-  // ---- One list of assigned services and handed-over tasks (24/11)
-  const subtaskOrder = (task: SubtaskRequest) =>
-    populated(populated(task.appointmentServiceId)?.orderId) as
-      | {
-          code?: string;
-          date?: string;
-          note?: string;
-          derivedStatus?: string;
-          petId?: unknown;
-        }
-      | undefined;
-
-  const renderTaskPet = (task: SubtaskRequest) => {
-    const pet = populated(subtaskOrder(task)?.petId) as
-      | {
-          _id: string;
-          name?: string;
-          species?: string;
-          breed?: string;
-          weight?: number;
-        }
-      | undefined;
-    if (!pet) return <Text type="secondary">—</Text>;
-    return (
-      <Space direction="vertical" size={0}>
-        <Text strong>{pet.name || '—'}</Text>
-        <Text type="secondary" style={{ fontSize: 12 }}>
-          {describeWalkInPet(pet)}
-        </Text>
-        <Button
-          type="link"
-          size="small"
-          icon={<ProfileOutlined aria-hidden />}
-          style={{ padding: 0, height: 'auto' }}
-          onClick={() =>
-            navigate(generatePath(ROUTER.PET_PROFILE, { petId: pet._id }))
-          }
-        >
-          Hồ sơ pet
-        </Button>
-      </Space>
-    );
-  };
-
-  const renderTask = (task: SubtaskRequest & { createdAt?: string }) => {
-    const catalogue = populated(task.serviceId);
-    return (
-      <Space direction="vertical" size={2}>
-        <Text strong>{task.taskType}</Text>
-        {catalogue?.name && catalogue.name !== task.taskType && (
-          <Text type="secondary">Dịch vụ: {catalogue.name}</Text>
-        )}
-        {task.instructions && (
-          <Paragraph
-            aria-label="Dặn dò của bác sĩ"
-            style={{ margin: 0 }}
-            ellipsis={{ rows: 2, tooltip: task.instructions }}
-          >
-            <Text type="secondary">Bác sĩ dặn: </Text>
-            {task.instructions}
-          </Paragraph>
-        )}
-      </Space>
-    );
-  };
-
-  const workColumns: ColumnsType<WorkRow> = [
+  const workColumns: ColumnsType<MyQueueItem> = [
     {
       title: 'STT · Giờ',
       key: 'time',
       width: 110,
-      render: (_, row) => {
-        if (row.kind === 'service') return renderQueueNo(row.item);
-        const created = row.task.createdAt;
-        return (
-          <Space direction="vertical" size={2}>
-            <Text type="secondary" style={{ fontSize: 12 }}>
-              Giao lúc
-            </Text>
-            <Text strong>{created ? dayjs(created).format('HH:mm') : '—'}</Text>
-          </Space>
-        );
-      },
+      render: (_, item) => renderQueueNo(item),
     },
     {
       title: 'Việc',
       key: 'work',
-      render: (_, row) => (
+      render: (_, item) => (
         <Space direction="vertical" size={4}>
-          {row.kind === 'service' ? (
-            <Tag color="cyan" style={{ margin: 0 }}>
-              Khách đặt
-            </Tag>
-          ) : (
-            <Tag color="purple" style={{ margin: 0 }}>
-              {populated(row.task.requestedById)?.fullName
-                ? `${populated(row.task.requestedById)?.fullName} giao`
-                : 'Bác sĩ giao'}
-            </Tag>
-          )}
-          {row.kind === 'service'
-            ? renderService(row.item)
-            : renderTask(row.task)}
+          <Tag color="cyan" style={{ margin: 0 }}>
+            Khách đặt
+          </Tag>
+          {renderService(item)}
         </Space>
       ),
     },
-    {
-      title: 'Thú cưng',
-      key: 'pet',
-      render: (_, row) =>
-        row.kind === 'service' ? renderPet(row.item) : renderTaskPet(row.task),
-    },
+    { title: 'Thú cưng', key: 'pet', render: (_, item) => renderPet(item) },
     {
       title: 'Lịch hẹn và ghi chú',
       key: 'order',
-      render: (_, row) =>
-        row.kind === 'service'
-          ? renderOrder(row.item)
-          : renderOrderInfo(
-              subtaskOrder(row.task),
-              subtaskOrder(row.task)?.note
-            ),
+      render: (_, item) => renderOrder(item),
     },
     {
       title: 'Trạng thái',
       key: 'status',
       width: 130,
-      render: (_, row) =>
-        row.kind === 'service' ? (
-          renderStatus(row.item)
-        ) : (
-          <Tag color={SUBTASK_STATUSES[row.task.status]?.color}>
-            {SUBTASK_STATUSES[row.task.status]?.label ?? row.task.status}
-          </Tag>
-        ),
+      render: (_, item) => renderStatus(item),
     },
     {
       title: 'Thao tác',
       key: 'actions',
       width: 190,
-      render: (_, row) =>
-        row.kind === 'service'
-          ? renderActions(row.item)
-          : subtasks.renderActions(row.task),
+      render: (_, item) => renderActions(item),
     },
   ];
 
@@ -821,12 +692,9 @@ const StaffQueuePage = () => {
             </Button>
           )}
           <Button
-            icon={<ReloadOutlined spin={loading || subtasks.loading} />}
-            disabled={Boolean(groomingUpdate) || Boolean(subtasks.busyId)}
-            onClick={() => {
-              fetchQueue();
-              void subtasks.refresh();
-            }}
+            icon={<ReloadOutlined spin={loading} />}
+            disabled={Boolean(groomingUpdate)}
+            onClick={() => fetchQueue()}
           >
             Làm mới
           </Button>
@@ -840,7 +708,7 @@ const StaffQueuePage = () => {
             tone="slate"
             label="Tổng việc"
             value={work.total.toLocaleString('vi-VN')}
-            caption={`${work.sources.booked} khách đặt · ${work.sources.assigned} bác sĩ giao · ${periodNote}`}
+            caption={periodNote}
           />
           <StatTile
             icon={<ClockCircleOutlined />}
@@ -876,19 +744,6 @@ const StaffQueuePage = () => {
               label: `${v.label} (${work.views[v.key]})`,
             }))}
           />
-          <Segmented
-            aria-label="Nguồn việc"
-            value={source}
-            onChange={value => setSource(value as WorkSourceFilter)}
-            options={[
-              { value: 'all', label: `Mọi nguồn (${work.sources.all})` },
-              { value: 'booked', label: `Khách đặt (${work.sources.booked})` },
-              {
-                value: 'assigned',
-                label: `Bác sĩ giao (${work.sources.assigned})`,
-              },
-            ]}
-          />
         </Space>
       </div>
 
@@ -905,35 +760,11 @@ const StaffQueuePage = () => {
           }
         />
       )}
-      {subtasks.error && (
-        <Alert
-          type="error"
-          showIcon
-          message={`Việc bác sĩ giao: ${subtasks.error}`}
-          style={{ marginBottom: 16 }}
-          action={
-            <Button size="small" onClick={() => void subtasks.refresh()}>
-              Thử lại
-            </Button>
-          }
-        />
-      )}
-      {subtasks.actionError && (
-        <Alert
-          type="error"
-          showIcon
-          closable
-          onClose={subtasks.clearActionError}
-          message={subtasks.actionError}
-          style={{ marginBottom: 16 }}
-        />
-      )}
-
       <Table
         columns={workColumns}
-        dataSource={workVisible}
-        rowKey="key"
-        loading={loading || subtasks.loading}
+        dataSource={visibleServices}
+        rowKey="_id"
+        loading={loading}
         // Fits the content area of a 1366px screen; narrower screens scroll
         scroll={{ x: 960 }}
         pagination={{ pageSize: 20, hideOnSinglePage: true }}
@@ -943,23 +774,32 @@ const StaffQueuePage = () => {
             : 'Không có việc nào trong nhóm này.',
         }}
       />
-      {subtasks.modals}
     </>
   );
 
   return (
     <PageWrapper>
-      <Card>{workList}</Card>
+      <Card>
+        {isVet || isGroomer ? (
+          <Tabs
+            destroyOnHidden
+            items={[
+              { key: 'primary', label: 'Dịch vụ chính', children: workList },
+              {
+                key: 'subtasks',
+                label: 'Phiếu chỉ định',
+                children: <AssignedSubtasks userId={userId} />,
+              },
+            ]}
+          />
+        ) : (
+          workList
+        )}
+      </Card>
       {isVet && subtaskServiceId && (
         <QueueServiceSubtasks
           key={subtaskServiceId}
           serviceId={subtaskServiceId}
-          workTime={
-            subtaskService?.scheduledStart ||
-            (subtaskService
-              ? getQueueOrder(subtaskService)?.slotStart
-              : undefined)
-          }
           requesterId={userId}
           active={!error && subtaskService?.status === 'InProgress'}
           onClose={() => setSubtaskServiceId(undefined)}

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Button, Form, Input, Modal, Select, Space } from 'antd';
 import { toast } from 'sonner';
-import CageService from '@/services/CageService';
+import CageService, { formatCageChoice } from '@/services/CageService';
 import { extractApiError } from '@/services/AppointmentServiceService';
 import {
   admitInpatient,
@@ -191,13 +191,7 @@ const AdmissionModal = ({
               placeholder="Chọn chuồng trống"
               options={choices.map(cage => ({
                 value: cage._id,
-                label: [
-                  cage.label,
-                  cage.isIsolated && 'Cách ly',
-                  cage.maxWeightKg != null && `Tối đa ${cage.maxWeightKg} kg`,
-                ]
-                  .filter(Boolean)
-                  .join(' · '),
+                label: formatCageChoice(cage),
               }))}
             />
           </Form.Item>

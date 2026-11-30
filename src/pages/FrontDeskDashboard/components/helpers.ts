@@ -1,3 +1,4 @@
+import { OVERDUE_LABEL } from '../../../services/AppointmentOrderService/helpers.ts';
 export type FrontDeskPeriod = 'day' | 'week' | 'month' | 'custom';
 export interface FrontDeskFilterDraft {
   period: FrontDeskPeriod;
@@ -16,7 +17,7 @@ export const APPOINTMENT_STATUSES = [
   ['InProgress', 'Đang thực hiện'],
   ['WaitOwner', 'Chờ chủ đón'],
   ['Done', 'Hoàn tất'],
-  ['Overdue', 'Quá hạn'],
+  ['Overdue', OVERDUE_LABEL],
   ['Cancelled', 'Đã hủy'],
 ] as const;
 // Fixed order of the donut parts (24/11): each keeps its colour every period
