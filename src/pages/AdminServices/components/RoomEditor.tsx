@@ -18,6 +18,25 @@ interface Props {
   onSaved: (room: Room) => void;
 }
 
+interface RoomChoices {
+  staff: StaffMember[];
+  services: Service[];
+}
+
+const selectedRoles = (
+  choices: RoomChoices,
+  staffIds: string[],
+  serviceIds: string[]
+) =>
+  new Set([
+    ...choices.staff
+      .filter(member => staffIds.includes(member._id))
+      .map(member => member.role),
+    ...choices.services
+      .filter(service => serviceIds.includes(service._id))
+      .map(getServiceStaffRole),
+  ]);
+
 const loadActiveStaff = async (signal: AbortSignal) => {
   const staff = new Map<string, StaffMember>();
   let page = 1;
@@ -39,10 +58,7 @@ const sameIds = (first: string[], second: string[]) =>
 
 const RoomEditor = ({ room, onClose, onSaved }: Props) => {
   const [form] = Form.useForm<RoomWrite>();
-  const [choices, setChoices] = useState<{
-    staff: StaffMember[];
-    services: Service[];
-  }>();
+  const [choices, setChoices] = useState<RoomChoices>();
   const [loadFailed, setLoadFailed] = useState(false);
   const [revision, setRevision] = useState(0);
   const [saving, setSaving] = useState(false);
@@ -74,11 +90,20 @@ const RoomEditor = ({ room, onClose, onSaved }: Props) => {
     return () => controller.abort();
   }, [revision]);
 
+  const roles =
+    choices &&
+    selectedRoles(
+      choices,
+      selectedStaff ?? initial.staffIds,
+      selectedServices ?? initial.serviceIds
+    );
+  const inferredRole = roles?.size === 1 ? [...roles][0] : undefined;
+  const effectiveRole = role ?? inferredRole;
   const staff = (choices?.staff ?? []).filter(
-    member => !role || member.role === role
+    member => !effectiveRole || member.role === effectiveRole
   );
   const services = (choices?.services ?? []).filter(
-    service => !role || getServiceStaffRole(service) === role
+    service => !effectiveRole || getServiceStaffRole(service) === effectiveRole
   );
 
   const staffOptions = staff.map(member => ({
@@ -125,6 +150,19 @@ const RoomEditor = ({ room, onClose, onSaved }: Props) => {
       !sameIds(values.staffIds, initial.staffIds) ||
       !sameIds(values.serviceIds, initial.serviceIds);
     if (refsChanged) {
+      const draftRoles = selectedRoles(
+        choices,
+        values.staffIds,
+        values.serviceIds
+      );
+      if (values.allowedRole) draftRoles.add(values.allowedRole);
+      if (draftRoles.size > 1) {
+        setSaveError(
+          'Nhân viên và dịch vụ trong cùng một phòng phải thuộc cùng vai trò. Hãy chọn bác sĩ thú y hoặc nhân viên Spa.'
+        );
+        return;
+      }
+
       const errors: { name: 'staffIds' | 'serviceIds'; errors: string[] }[] =
         [];
       if (
@@ -236,11 +274,16 @@ const RoomEditor = ({ room, onClose, onSaved }: Props) => {
         <Form.Item
           name="allowedRole"
           label="Vai trò được phép"
+          extra={
+            !role && inferredRole
+              ? `Tự xác định theo lựa chọn hiện tại: ${roomRoleLabels[inferredRole]}.`
+              : 'Có thể để trống để hệ thống xác định từ dịch vụ hoặc nhân viên đã chọn.'
+          }
           getValueFromEvent={value => value ?? null}
         >
           <Select
             allowClear
-            placeholder="Cả bác sĩ thú y và nhân viên Spa"
+            placeholder="Tự xác định"
             options={Object.entries(roomRoleLabels).map(([value, label]) => ({
               value,
               label,
