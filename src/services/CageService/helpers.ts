@@ -167,14 +167,6 @@ export const validateCageIsolation = (value: unknown): string | undefined => {
 };
 
 /** Trạng thái chuồng: một trong Available, Occupied nếu được cung cấp */
-export const validateCageStatus = (value: unknown): string | undefined => {
-  if (!value) return undefined;
-  if (!CAGE_STATUSES.includes(value as CageStatus)) {
-    return 'Trạng thái chuồng không hợp lệ';
-  }
-  return undefined;
-};
-
 const validateCagePosition = (values: CageFormValues, required: boolean) => {
   const errors: CageFieldErrors = {};
   if (
@@ -213,9 +205,6 @@ export const validateCageCreateForm = (
   const isolationError = validateCageIsolation(values.isIsolated);
   if (isolationError) errors.isIsolated = isolationError;
 
-  const statusError = validateCageStatus(values.status);
-  if (statusError) errors.status = statusError;
-
   return errors;
 };
 
@@ -245,11 +234,6 @@ export const validateCageUpdateForm = (
   if (values.isIsolated !== undefined) {
     const isolationError = validateCageIsolation(values.isIsolated);
     if (isolationError) errors.isIsolated = isolationError;
-  }
-
-  if (values.status !== undefined) {
-    const statusError = validateCageStatus(values.status);
-    if (statusError) errors.status = statusError;
   }
 
   return errors;
@@ -305,7 +289,6 @@ export const buildCageCreatePayload = (
     gridRow: values.gridRow as number,
     gridCol: values.gridCol as number,
     isIsolated: Boolean(values.isIsolated),
-    status: values.status || 'Available',
   };
   if (values.maxWeightKg !== undefined)
     payload.maxWeightKg = values.maxWeightKg;
@@ -337,10 +320,6 @@ export const buildCageUpdatePayload = (
 
   if (typeof values.isIsolated === 'boolean') {
     payload.isIsolated = values.isIsolated;
-  }
-
-  if (values.status !== undefined && CAGE_STATUSES.includes(values.status)) {
-    payload.status = values.status;
   }
 
   return payload;

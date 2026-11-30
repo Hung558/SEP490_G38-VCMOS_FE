@@ -5,7 +5,6 @@ import {
   Empty,
   Popconfirm,
   Select,
-  Tabs,
   Tooltip,
   Skeleton,
   Space,
@@ -15,6 +14,7 @@ import {
 import {
   ReloadOutlined,
   EditOutlined,
+  EyeOutlined,
   LockOutlined,
   LogoutOutlined,
   PlusOutlined,
@@ -26,7 +26,6 @@ import {
   cageStatusLabels,
   cageZoneLabels,
   formatCageCoordinates,
-  formatCageSizeAndWeight,
   getCageZone,
   hasCageCoordinates,
   type Cage,
@@ -38,15 +37,11 @@ import {
   type CageSubGrid,
 } from '@/services/CageService';
 import CageSpatialGrid, { type GridDimensions } from './CageSpatialGrid';
-import {
-  getAppointmentStatusColor,
-  getAppointmentStatusLabel,
-} from '@/services/AppointmentOrderService';
 import type { CageAssignment } from '@/types';
 import {
   CAGE_BOARD_REFRESH_MS,
-  formatTimeInCage,
   getAssignmentOrder,
+  getOrderPetId,
   summarizeCages,
 } from './cageBoardHelpers';
 import type { CageOccupant } from './useCageBoard';
@@ -85,6 +80,37 @@ const BoardBody = styled.div`
     font-size: 15px;
     color: #334155;
     margin: 16px 0 8px;
+  }
+`;
+
+const AreaColumns = styled.div`
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+
+  @media (max-width: 767px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+`;
+
+const Area = styled.section`
+  min-width: 0;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 12px;
+
+  h2 {
+    color: #0f172a;
+    font-size: 17px;
+    margin: 0;
+  }
+
+  .area-header {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px;
   }
 `;
 
@@ -137,14 +163,6 @@ const Card = styled.section<{ $occupied: boolean }>`
     font-size: 13px;
   }
 
-  .no-pet {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    font-size: 13px;
-    color: #475569;
-  }
-
   .cage-actions {
     margin-top: auto;
     display: flex;
@@ -157,8 +175,6 @@ interface CageBoardProps {
   layout: CageLayout | null;
   assignmentsByCage: Map<string, CageAssignment>;
   occupants: Map<string, CageOccupant>;
-  /** Latest assignment of an Occupied cage without an open one (null = never) */
-  cageHistory: Map<string, CageAssignment | null>;
   loaded: boolean;
   error: string | null;
   lastUpdated: Date | null;
@@ -166,6 +182,7 @@ interface CageBoardProps {
   isAdmin: boolean;
   onCreate: (position: CagePosition) => void;
   onEdit: (cage: Cage) => void;
+  onDetail: (id: string) => void;
   canAssign: boolean;
   canRelease: (cage: Cage) => boolean;
   onRefresh: () => void;
@@ -177,7 +194,6 @@ const CageBoard = ({
   layout,
   assignmentsByCage,
   occupants,
-  cageHistory,
   loaded,
   error,
   lastUpdated,
@@ -185,13 +201,13 @@ const CageBoard = ({
   isAdmin,
   onCreate,
   onEdit,
+  onDetail,
   canAssign,
   canRelease,
   onRefresh,
   onAssign,
   onRelease,
 }: CageBoardProps) => {
-  const [area, setArea] = useState<CageGridZone>('holding');
   const [type, setType] = useState<CageSubGrid | 'all'>('all');
   const [status, setStatus] = useState<CageStatus | 'all'>('all');
   const [editMode, setEditMode] = useState(false);
@@ -200,39 +216,30 @@ const CageBoard = ({
   >({});
   const editing = isAdmin && editMode;
 
-  const zone = area === 'holding' ? 'Holding' : 'InpatientWard';
-  const zoneLayout = layout?.zones[area];
-  const areaCages =
-    layout?.cages.filter(cage => getCageZone(cage.zone) === zone) ?? [];
-  const summary = summarizeCages(areaCages);
-  const unplacedCages = areaCages.filter(
-    cage =>
-      (!cage.zone || !hasCageCoordinates(cage)) &&
-      (type === 'all' || Boolean(cage.isIsolated) === (type === 'isolated')) &&
-      (status === 'all' || cage.status === status)
-  );
-  const now = Date.now();
-
   const renderOccupant = (
     cage: CageLayoutCage,
     assignment?: CageAssignment
   ) => {
     const active = cage.activeAssignment;
-    if (!active && !assignment) return renderNoPet(cage);
-    const order = assignment ? getAssignmentOrder(assignment).order : undefined;
+    if (!active && !assignment) {
+      return (
+        <Text type="secondary">Chưa có thông tin thú cưng trong chuồng</Text>
+      );
+    }
+    const fallback = assignment ? getAssignmentOrder(assignment) : undefined;
     const id =
       active?.orderId ??
-      (assignment ? getAssignmentOrder(assignment).id : undefined);
+      active?.pet?._id ??
+      getOrderPetId(fallback?.order) ??
+      fallback?.id;
     const occupant = id ? occupants.get(id) : undefined;
     const petName =
       active?.pet?.name || occupant?.petName || 'Chưa rõ tên thú cưng';
-    const orderCode = active?.orderCode || order?.code;
-    const assignedAt = active?.assignedAt || assignment?.assignedAt;
-    const placed = formatTimeInCage(assignedAt, now);
     return (
       <div className="occupant">
         <Avatar
           src={occupant?.photoUrl || undefined}
+          alt={occupant?.photoUrl ? `Ảnh của ${petName}` : undefined}
           size={40}
           style={{
             backgroundColor: '#ccfbf1',
@@ -243,69 +250,11 @@ const CageBoard = ({
           {petName.charAt(0).toUpperCase()}
         </Avatar>
         <div className="occupant-lines">
-          <Text strong ellipsis>
-            {petName}
-          </Text>
+          <Text strong>{petName}</Text>
           {occupant?.ownerName && (
-            <Text type="secondary" ellipsis>
-              Chủ: {occupant.ownerName}
-              {occupant.ownerPhone ? ` · ${occupant.ownerPhone}` : ''}
-            </Text>
-          )}
-          {orderCode && (
-            <Space size={4} wrap>
-              <Text style={{ color: '#0f766e', fontWeight: 600 }}>
-                {orderCode}
-              </Text>
-              {order && (
-                <Tag
-                  color={getAppointmentStatusColor(order.derivedStatus)}
-                  style={{ marginInlineEnd: 0 }}
-                >
-                  {getAppointmentStatusLabel(order.derivedStatus)}
-                </Tag>
-              )}
-            </Space>
-          )}
-          {assignedAt && (
-            <Text type="secondary">
-              Vào chuồng {dayjs(assignedAt).format('HH:mm DD/MM')}
-              {placed ? ` · ${placed}` : ''}
-            </Text>
+            <Text type="secondary">Chủ: {occupant.ownerName}</Text>
           )}
         </div>
-      </div>
-    );
-  };
-
-  // Occupied in the cage record but no pet assigned: say what the data shows
-  const renderNoPet = (cage: Cage) => {
-    if (isAdmin)
-      return (
-        <Text type="secondary">Chưa có thông tin thú cưng trong chuồng.</Text>
-      );
-    if (!cageHistory.has(cage._id)) {
-      return (
-        <Text type="secondary" style={{ fontSize: 13 }}>
-          Đang kiểm tra lịch sử chuồng…
-        </Text>
-      );
-    }
-    const last = cageHistory.get(cage._id);
-    const lastOrder = last ? getAssignmentOrder(last).order : undefined;
-    return (
-      <div className="no-pet">
-        <Text strong style={{ color: '#0f172a' }}>
-          Không có thú cưng trong chuồng
-        </Text>
-        <span>
-          {last
-            ? `Lượt gần nhất ${lastOrder?.code || ''} đã ra chuồng lúc ${last.releasedAt ? dayjs(last.releasedAt).format('HH:mm DD/MM') : '-'}, nhưng chuồng chưa được trả về Trống.`
-            : `Chuồng chưa từng được xếp thú cưng; trạng thái "Đang có thú" được đặt trực tiếp lúc ${cage.updatedAt ? dayjs(cage.updatedAt).format('HH:mm DD/MM') : '-'}.`}
-        </span>
-        <span>
-          Quản trị viên cần chuyển chuồng về Trống trong danh sách chuồng.
-        </span>
       </div>
     );
   };
@@ -371,13 +320,15 @@ const CageBoard = ({
           <div>
             <div className="cage-label">{cage.label}</div>
             <Text type="secondary" style={{ fontSize: 12 }}>
-              {hasCageCoordinates(cage) &&
-                formatCageCoordinates(cage.gridRow, cage.gridCol)}
+              Cỡ {cage.size}
             </Text>
-            <br />
-            <Text type="secondary" style={{ fontSize: 12 }}>
-              {formatCageSizeAndWeight(cage)}
-            </Text>
+            {editing && hasCageCoordinates(cage) && (
+              <div>
+                <Text type="secondary" style={{ fontSize: 12 }}>
+                  {formatCageCoordinates(cage.gridRow, cage.gridCol)}
+                </Text>
+              </div>
+            )}
           </div>
           <Space size={4} wrap style={{ justifyContent: 'flex-end' }}>
             {cage.isIsolated && <Tag color="error">Cách ly</Tag>}
@@ -400,6 +351,13 @@ const CageBoard = ({
         {occupied && renderOccupant(cage, assignment)}
 
         <div className="cage-actions">
+          <Button
+            size="small"
+            icon={<EyeOutlined />}
+            onClick={() => onDetail(cage._id)}
+          >
+            Xem chi tiết
+          </Button>
           {editing && !occupied ? (
             <Button
               size="small"
@@ -416,94 +374,77 @@ const CageBoard = ({
     );
   };
 
-  const areaPanel = (
-    <>
-      <Toolbar>
-        <Space wrap>
-          <Select<CageSubGrid | 'all'>
-            aria-label="Loại chuồng"
-            value={type}
-            onChange={setType}
-            options={[
-              { value: 'all', label: 'Tất cả loại chuồng' },
-              ...CAGE_TYPES.map(({ key, label }) => ({ value: key, label })),
-            ]}
-            style={{ minWidth: 158 }}
-          />
-          <Select<CageStatus | 'all'>
-            aria-label="Trạng thái chuồng"
-            value={status}
-            onChange={setStatus}
-            options={[
-              { value: 'all', label: 'Tất cả trạng thái' },
-              { value: 'Available', label: cageStatusLabels.Available },
-              { value: 'Occupied', label: cageStatusLabels.Occupied },
-            ]}
-            style={{ minWidth: 158 }}
-          />
-        </Space>
-        {layout && (
+  const renderArea = ({ key: area, zone, label }: (typeof AREAS)[number]) => {
+    const zoneLayout = layout?.zones[area];
+    if (!zoneLayout) return null;
+    const cages =
+      layout?.cages.filter(cage => getCageZone(cage.zone) === zone) ?? [];
+    const summary = summarizeCages(cages);
+    const matches = (cage: Cage) =>
+      (status === 'all' || cage.status === status) &&
+      (type === 'all' || Boolean(cage.isIsolated) === (type === 'isolated'));
+    const unplaced = cages.filter(
+      cage => (!cage.zone || !hasCageCoordinates(cage)) && matches(cage)
+    );
+
+    return (
+      <Area key={area} aria-labelledby={`cage-area-${area}`}>
+        <div className="area-header">
+          <h2 id={`cage-area-${area}`}>{label}</h2>
           <Text>
             Trống <Text strong>{summary.available}</Text> / {summary.total}{' '}
             chuồng
           </Text>
+        </div>
+        {CAGE_TYPES.filter(({ key }) => type === 'all' || key === type).map(
+          ({ key, label, isolated }) => {
+            const grid = zoneLayout[key];
+            const gridKey: GridKey = `${area}:${key}`;
+            if (!editing && (!grid.maxRow || !grid.maxCol)) {
+              return (
+                <section key={gridKey} aria-label={label}>
+                  <h3>{label}</h3>
+                  <Text type="secondary">Chưa có chuồng trên sơ đồ</Text>
+                </section>
+              );
+            }
+            return (
+              <CageSpatialGrid
+                key={gridKey}
+                grid={grid}
+                expansion={expansions[gridKey]}
+                title={label}
+                zone={zone}
+                isIsolated={isolated}
+                status={status}
+                editing={editing}
+                renderCage={renderCard}
+                onExpand={dimensions =>
+                  setExpansions(previous => ({
+                    ...previous,
+                    [gridKey]: dimensions,
+                  }))
+                }
+                onCreate={onCreate}
+              />
+            );
+          }
         )}
-      </Toolbar>
-
-      {!loaded ? (
-        <Skeleton active paragraph={{ rows: 4 }} />
-      ) : (
-        zoneLayout && (
-          <>
-            {CAGE_TYPES.filter(({ key }) => type === 'all' || key === type).map(
-              ({ key, label, isolated }) => {
-                const grid = zoneLayout[key];
-                const gridKey: GridKey = `${area}:${key}`;
-                if (!editing && (!grid.maxRow || !grid.maxCol)) return null;
-                return (
-                  <CageSpatialGrid
-                    key={gridKey}
-                    grid={grid}
-                    expansion={expansions[gridKey]}
-                    title={label}
-                    zone={zone}
-                    isIsolated={isolated}
-                    status={status}
-                    editing={editing}
-                    renderCage={renderCard}
-                    onExpand={dimensions =>
-                      setExpansions(previous => ({
-                        ...previous,
-                        [gridKey]: dimensions,
-                      }))
-                    }
-                    onCreate={onCreate}
-                  />
-                );
-              }
-            )}
-            {!editing &&
-              !areaCages.some(
-                cage =>
-                  (status === 'all' || cage.status === status) &&
-                  (type === 'all' ||
-                    Boolean(cage.isIsolated) === (type === 'isolated'))
-              ) && (
-                <Empty description="Không có chuồng phù hợp trong khu vực này" />
-              )}
-            {unplacedCages.length > 0 && (
-              <section aria-label="Chuồng chưa có vị trí">
-                <h3>Chuồng chưa có vị trí trên sơ đồ</h3>
-                <div className="unplaced-cages">
-                  {unplacedCages.map(renderCard)}
-                </div>
-              </section>
-            )}
-          </>
-        )
-      )}
-    </>
-  );
+        {!editing && status !== 'all' && !cages.some(matches) && (
+          <Empty
+            image={Empty.PRESENTED_IMAGE_SIMPLE}
+            description="Không có chuồng phù hợp"
+          />
+        )}
+        {unplaced.length > 0 && (
+          <section aria-label="Chuồng chưa có vị trí">
+            <h3>Chuồng chưa có vị trí trên sơ đồ</h3>
+            <div className="unplaced-cages">{unplaced.map(renderCard)}</div>
+          </section>
+        )}
+      </Area>
+    );
+  };
 
   return (
     <BoardBody>
@@ -547,15 +488,36 @@ const CageBoard = ({
         />
       )}
 
-      <Tabs
-        activeKey={area}
-        items={AREAS.map(({ key, label }) => ({
-          key,
-          label,
-          children: key === area ? areaPanel : null,
-        }))}
-        onChange={key => setArea(key as CageGridZone)}
-      />
+      <Toolbar>
+        <Space wrap>
+          <Select<CageSubGrid | 'all'>
+            aria-label="Loại chuồng"
+            value={type}
+            onChange={setType}
+            options={[
+              { value: 'all', label: 'Tất cả loại chuồng' },
+              ...CAGE_TYPES.map(({ key, label }) => ({ value: key, label })),
+            ]}
+            style={{ minWidth: 158 }}
+          />
+          <Select<CageStatus | 'all'>
+            aria-label="Trạng thái chuồng"
+            value={status}
+            onChange={setStatus}
+            options={[
+              { value: 'all', label: 'Tất cả trạng thái' },
+              { value: 'Available', label: cageStatusLabels.Available },
+              { value: 'Occupied', label: cageStatusLabels.Occupied },
+            ]}
+            style={{ minWidth: 158 }}
+          />
+        </Space>
+      </Toolbar>
+      {!loaded ? (
+        <Skeleton active paragraph={{ rows: 4 }} />
+      ) : layout ? (
+        <AreaColumns>{AREAS.map(renderArea)}</AreaColumns>
+      ) : null}
     </BoardBody>
   );
 };
