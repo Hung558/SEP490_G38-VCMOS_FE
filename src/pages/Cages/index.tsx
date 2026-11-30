@@ -74,6 +74,12 @@ const CagesPage = () => {
     return deleted;
   };
 
+  const deleteCages = async (list: Cage[]) => {
+    const deleted = await state.deleteCages(list);
+    void board.refresh();
+    return deleted;
+  };
+
   const openDetail = (id: string) => {
     void state.openDetail(id);
     if (view !== 'board') void board.refresh();
@@ -97,6 +103,20 @@ const CagesPage = () => {
   const detailOccupant = occupantKey
     ? board.occupants.get(occupantKey)
     : undefined;
+
+  // 01/12: the pet actions of a cage moved from its card into its detail
+  const assignFromDetail = () => {
+    const cage = state.detailCage;
+    if (!cage) return;
+    state.closeDetail();
+    setAssigningCage(cage);
+  };
+
+  const releaseFromDetail = async () => {
+    const cage = state.detailCage;
+    if (!cage || !detailFallback) return;
+    if (await board.releasePet(cage, detailFallback)) state.closeDetail();
+  };
 
   return (
     <PageWrapper>
@@ -131,18 +151,13 @@ const CagesPage = () => {
               loaded={board.loaded}
               error={board.error}
               lastUpdated={board.lastUpdated}
-              mutating={board.mutating}
               isAdmin={state.isAdmin}
               onCreate={state.openCreateForm}
               onEdit={state.openEditForm}
               onDetail={openDetail}
-              canAssign={state.canAssign}
-              canRelease={board.canReleaseCage}
               onRefresh={() => void board.refresh()}
-              onAssign={setAssigningCage}
-              onRelease={(cage, assignment) =>
-                void board.releasePet(cage, assignment)
-              }
+              onDeleteCages={deleteCages}
+              deleting={state.saving}
             />
           ) : view === 'history' ? (
             <CageAssignmentHistory cages={board.cages} />
@@ -214,6 +229,7 @@ const CagesPage = () => {
         cage={state.detailCage}
         assignment={{
           petName: detailAssignment?.pet?.name ?? detailOccupant?.petName,
+          petCode: detailAssignment?.pet?.code ?? detailOccupant?.petCode,
           photoUrl: detailOccupant?.photoUrl,
           ownerName: detailOccupant?.ownerName,
           ownerPhone: detailOccupant?.ownerPhone,
@@ -224,6 +240,15 @@ const CagesPage = () => {
         deleting={state.saving}
         deleteError={state.detailDeleteError}
         onDelete={state.isAdmin ? () => deleteCage('detail') : undefined}
+        onAssign={state.canAssign ? assignFromDetail : undefined}
+        onRelease={
+          state.detailCage &&
+          detailFallback &&
+          board.canReleaseCage(state.detailCage)
+            ? releaseFromDetail
+            : undefined
+        }
+        releasing={board.mutating}
         onClose={state.closeDetail}
       />
 

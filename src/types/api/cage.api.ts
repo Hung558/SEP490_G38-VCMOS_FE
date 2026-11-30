@@ -29,7 +29,7 @@ export interface CageLayoutCage extends Cage {
     orderId: string | null;
     orderCode: string | null;
     assignedAt: string | null;
-    pet: { _id: string; name: string } | null;
+    pet: { _id: string; name: string; code?: string } | null;
   } | null;
 }
 

@@ -5,10 +5,13 @@ import {
   Button,
   Descriptions,
   Modal,
+  Popconfirm,
   Skeleton,
   Space,
   Tag,
+  Typography,
 } from 'antd';
+import { LogoutOutlined, PlusOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import {
   getCageZoneLabel,
@@ -23,6 +26,7 @@ import {
 
 interface CageDetailAssignment {
   petName?: string;
+  petCode?: string;
   photoUrl?: string | null;
   ownerName?: string;
   ownerPhone?: string;
@@ -39,6 +43,11 @@ interface CageDetailModalProps {
   deleting: boolean;
   deleteError: string | null;
   onDelete?: () => Promise<boolean>;
+  /** Staff who may place a pet: "Xếp thú cưng" for an empty cage */
+  onAssign?: () => void;
+  /** Allowed to take the pet out of this occupied cage */
+  onRelease?: () => void | Promise<void>;
+  releasing?: boolean;
   onClose: () => void;
 }
 
@@ -51,6 +60,9 @@ const CageDetailModal = ({
   deleting,
   deleteError,
   onDelete,
+  onAssign,
+  onRelease,
+  releasing = false,
   onClose,
 }: CageDetailModalProps) => {
   const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -61,6 +73,45 @@ const CageDetailModal = ({
 
   const canDelete =
     !loading && !error && cage?.status === 'Available' && onDelete;
+
+  // 01/12: assigning and releasing a pet happen here, not on the board. The BE
+  // has no move API (UC-30): to move a pet, release it and place it again
+  const petAction = () => {
+    if (loading || error || !cage) return null;
+    const inpatientWard = cage.zone === 'InpatientWard';
+    if (cage.status === 'Available') {
+      if (!onAssign) return null;
+      return inpatientWard ? (
+        <Typography.Text type="secondary">
+          Bác sĩ xếp chuồng khi nhập viện.
+        </Typography.Text>
+      ) : (
+        <Button type="primary" icon={<PlusOutlined />} onClick={onAssign}>
+          Xếp thú cưng
+        </Button>
+      );
+    }
+    if (!onRelease) return null;
+    return (
+      <Popconfirm
+        title={`Giải phóng chuồng ${cage.label}?`}
+        description={
+          inpatientWard
+            ? 'Chỉ giải phóng khi bác sĩ đã xác nhận xuất viện và chủ đã đến đón.'
+            : 'Thú cưng được đưa ra khỏi chuồng, chuồng trở lại trạng thái Trống.'
+        }
+        okText="Giải phóng"
+        cancelText="Không"
+        okButtonProps={{ danger: true }}
+        onConfirm={() => void onRelease()}
+      >
+        <Button danger icon={<LogoutOutlined />} loading={releasing}>
+          Giải phóng
+        </Button>
+      </Popconfirm>
+    );
+  };
+
   return (
     <Modal
       title={cage ? `Chi tiết chuồng: ${cage.label}` : 'Chi tiết chuồng'}
@@ -89,6 +140,7 @@ const CageDetailModal = ({
             </>
           ) : (
             <>
+              {petAction()}
               {canDelete && (
                 <Button
                   danger
@@ -182,6 +234,7 @@ const CageDetailModal = ({
                     />
                   )}
                   {assignment.petName || 'Chưa có thông tin'}
+                  {assignment.petCode && ` · ${assignment.petCode}`}
                 </Space>
               </Descriptions.Item>
               <Descriptions.Item label="Chủ nuôi">
