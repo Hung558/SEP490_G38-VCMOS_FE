@@ -80,6 +80,13 @@ import { isReceptionIntakeEnabled } from './receptionIntakeFeature';
 import { getReceptionCageChoices, receptionCageLabel } from './receptionCages';
 import { matchesActiveCageAssignment } from './activeCageAssignments';
 
+import BookingServiceGroupFilter from '@/components/booking/BookingServiceGroupFilter';
+import {
+  BOOKING_SERVICE_GROUP_EMPTY_MESSAGE,
+  filterBookingServices,
+  type BookingServiceGroup,
+} from '@/components/booking/serviceGroups';
+
 const { Text } = Typography;
 
 // SRS messages
@@ -162,6 +169,9 @@ const WalkInForm = ({
 
   // Reference data for the selects
   const [services, setServices] = useState<Service[]>([]);
+  const [serviceGroup, setServiceGroup] =
+    useState<BookingServiceGroup>('medical');
+  const visibleServices = filterBookingServices(services, serviceGroup);
   // B2 (nghiệp vụ 4.2): per chosen service, the staff who can do it and did not
   // report busy for the current shift; loaded when a row picks the service
   const [staffByService, setStaffByService] = useState<
@@ -843,6 +853,11 @@ const WalkInForm = ({
           message="Không tải được danh sách bác sĩ, nhân viên spa. Vẫn có thể tiếp nhận và phân công sau trong chi tiết lịch hẹn."
         />
       )}
+      <BookingServiceGroupFilter
+        value={serviceGroup}
+        onChange={setServiceGroup}
+        disabled={submitting}
+      />
       <Form.List name="services">
         {(fields, { add, remove }) => (
           <>
@@ -878,6 +893,17 @@ const WalkInForm = ({
                             required: true,
                             message: 'Vui lòng chọn dịch vụ',
                           },
+                          {
+                            validator: (_, value) =>
+                              !value ||
+                              serviceById.get(value)?.status === 'Active'
+                                ? Promise.resolve()
+                                : Promise.reject(
+                                    new Error(
+                                      'Dịch vụ không còn hoạt động. Vui lòng chọn lại.'
+                                    )
+                                  ),
+                          },
                           ({ getFieldValue }) => ({
                             validator: () =>
                               findDuplicateServiceRows(
@@ -900,9 +926,15 @@ const WalkInForm = ({
                           notFoundContent={
                             refLoading
                               ? 'Đang tải...'
-                              : 'Không có dịch vụ đang hoạt động'
+                              : BOOKING_SERVICE_GROUP_EMPTY_MESSAGE
                           }
-                          options={services.map(s => ({
+                          labelRender={({ value, label }) => {
+                            const service = serviceById.get(String(value));
+                            return service
+                              ? `${service.name} (${serviceCategoryLabels[service.category]})`
+                              : label;
+                          }}
+                          options={visibleServices.map(s => ({
                             value: s._id,
                             label: `${s.name} (${
                               serviceCategoryLabels[s.category] || s.category

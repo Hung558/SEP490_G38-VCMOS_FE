@@ -1,4 +1,4 @@
-import { Alert, Button, Skeleton, Typography } from 'antd';
+import { Alert, Button, Typography } from 'antd';
 import dayjs from 'dayjs';
 import styled from 'styled-components';
 import { RECEPTION_TODAY_GROUPS } from './receptionToday';
@@ -80,6 +80,8 @@ const Count = styled.span`
 
 interface OverviewProps {
   date: string;
+  from?: string;
+  to?: string;
   counts?: ReceptionTodayCounts;
   error?: string;
   selected?: ReceptionTodayKey;
@@ -93,6 +95,8 @@ interface OverviewProps {
 
 const ReceptionTodayOverview = ({
   date,
+  from,
+  to,
   counts,
   error,
   selected,
@@ -107,61 +111,68 @@ const ReceptionTodayOverview = ({
   >
     <header>
       <Title id="reception-today-title" level={4} style={{ margin: 0 }}>
-        Lịch hẹn hôm nay
+        {from === date && to === date
+          ? 'Lịch hẹn hôm nay'
+          : 'Tổng quan lịch hẹn'}
       </Title>
       <Text type="secondary">
-        <time dateTime={date}>{dayjs(date).format('DD/MM/YYYY')}</time> · Giờ
-        Việt Nam
+        {from && to
+          ? from === to
+            ? dayjs(from).format('DD/MM/YYYY')
+            : `${dayjs(from).format('DD/MM/YYYY')} – ${dayjs(to).format('DD/MM/YYYY')}`
+          : from
+            ? `Từ ${dayjs(from).format('DD/MM/YYYY')}`
+            : to
+              ? `Đến ${dayjs(to).format('DD/MM/YYYY')}`
+              : 'Mọi ngày hẹn'}{' '}
+        · Giờ Việt Nam
       </Text>
     </header>
-    {error ? (
+    {error && (
       <Alert
         type="warning"
         showIcon
-        message="Không tải được tổng quan hôm nay"
+        message="Không tải được số lượng lịch hẹn"
         description={error}
+        style={{ marginBottom: 12 }}
         action={
           <Button size="small" onClick={onRetry}>
             Thử lại
           </Button>
         }
       />
-    ) : counts ? (
-      <Metrics>
-        {RECEPTION_TODAY_GROUPS.map(group => (
-          <MetricButton
-            key={group.key}
-            aria-label={`${group.label}: ${counts[group.key]}`}
-            aria-pressed={selected === group.key}
-            onClick={() => onSelect(group.status)}
-          >
-            <span>{group.label}</span>
-            <Count>{counts[group.key]}</Count>
-            {group.key === 'total' && (
-              <Text type="secondary">Mọi trạng thái, kể cả lịch đã hủy</Text>
-            )}
-          </MetricButton>
-        ))}
-        {onOpenCages && (
-          <MetricButton
-            aria-label={
-              cages
-                ? `Chuồng trống: ${cages.available} trên ${cages.total}`
-                : 'Chuồng trống: đang tải'
-            }
-            onClick={onOpenCages}
-          >
-            <span>Chuồng trống</span>
-            <Count>{cages ? `${cages.available} / ${cages.total}` : '…'}</Count>
-            <Text type="secondary">Mở sơ đồ chuồng</Text>
-          </MetricButton>
-        )}
-      </Metrics>
-    ) : (
-      <div role="status" aria-label="Đang tải tổng quan hôm nay">
-        <Skeleton active title={false} paragraph={{ rows: 2 }} />
-      </div>
     )}
+    <Metrics>
+      {RECEPTION_TODAY_GROUPS.map(group => (
+        <MetricButton
+          key={group.key}
+          aria-label={`${group.label}: ${counts ? counts[group.key] : error ? 'chưa tải được' : 'đang tải'}`}
+          title={`Lọc ${group.label.toLocaleLowerCase('vi')}`}
+          aria-pressed={selected === group.key}
+          onClick={() => onSelect(group.status)}
+        >
+          <span>{group.label}</span>
+          <Count>{counts ? counts[group.key] : '—'}</Count>
+          {group.key === 'total' && (
+            <Text type="secondary">Bỏ lọc trạng thái</Text>
+          )}
+        </MetricButton>
+      ))}
+      {onOpenCages && (
+        <MetricButton
+          aria-label={
+            cages
+              ? `Chuồng trống: ${cages.available} trên ${cages.total}`
+              : 'Chuồng trống: đang tải'
+          }
+          onClick={onOpenCages}
+        >
+          <span>Chuồng trống</span>
+          <Count>{cages ? `${cages.available} / ${cages.total}` : '…'}</Count>
+          <Text type="secondary">Mở sơ đồ chuồng</Text>
+        </MetricButton>
+      )}
+    </Metrics>
   </Overview>
 );
 

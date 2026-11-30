@@ -6,24 +6,21 @@ import type {
 import { isPetAtClinicOrder } from '../../../services/AppointmentServiceService/helpers.ts';
 
 export const RECEPTION_TODAY_GROUPS = [
-  { key: 'total', label: 'Tổng lịch hôm nay', status: undefined },
+  { key: 'total', label: 'Tất cả trạng thái', status: undefined },
   { key: 'booked', label: 'Chờ tiếp nhận', status: 'Booked' },
   { key: 'checkedIn', label: 'Đã tiếp nhận', status: 'CheckedIn' },
-  // SRS SCR-16 counters: Booked, Checked in, In Progress, Wait Owner
   { key: 'inProgress', label: 'Đang thực hiện', status: 'InProgress' },
   { key: 'waitOwner', label: 'Chờ chủ đón', status: 'WaitOwner' },
+  { key: 'done', label: 'Hoàn tất', status: 'Done' },
+  { key: 'cancelled', label: 'Đã hủy', status: 'Cancelled' },
+  { key: 'overdue', label: 'Quá hạn', status: 'Overdue' },
 ] as const;
 
 export type ReceptionTodayGroup = (typeof RECEPTION_TODAY_GROUPS)[number];
 export type ReceptionTodayKey = ReceptionTodayGroup['key'];
 export type ReceptionTodayCounts = Record<ReceptionTodayKey, number>;
 
-/**
- * 24/11: every counter covers appointments dated today only, so the panel
- * matches its title. A pet checked in early or late (nghiệp vụ 4.3) is not
- * counted here: the date filter of the table finds it, and billing at pick-up
- * (4.6) lists every appointment date in Hóa đơn → Chờ đón.
- */
+/** Compatibility helper for callers that explicitly request today. */
 export const getReceptionTodayCountQuery = (
   day: string,
   status: ReceptionTodayGroup['status']
@@ -45,18 +42,25 @@ export const readReceptionTodayCount = (response: {
   return total;
 };
 
-export const getSelectedReceptionTodayGroup = (
-  day: string,
+/** Status tiles keep date, booking source and search filters unchanged. */
+export const getSelectedReceptionGroup = (
+  status?: AppointmentStatus
+): ReceptionTodayKey | undefined =>
+  RECEPTION_TODAY_GROUPS.find(group => group.status === status)?.key;
+
+/** Count every status in the same scope as the table, ignoring pagination/status. */
+export const getReceptionCountQuery = (
   filters: Pick<
     ListStaffAppointmentsParams,
-    'from' | 'to' | 'status' | 'code' | 'isOnline'
-  >
-): ReceptionTodayKey | undefined => {
-  if (filters.code?.trim() || filters.isOnline !== undefined) return;
-  if (filters.from !== day || filters.to !== day) return;
-  return RECEPTION_TODAY_GROUPS.find(group => group.status === filters.status)
-    ?.key;
-};
+    'from' | 'to' | 'code' | 'isOnline'
+  >,
+  status: ReceptionTodayGroup['status']
+): ListStaffAppointmentsParams => ({
+  ...filters,
+  page: 1,
+  limit: 1,
+  ...(status ? { status } : {}),
+});
 
 /**
  * 28/11: services of a checked-in order that sit in nobody's queue yet. Check-in

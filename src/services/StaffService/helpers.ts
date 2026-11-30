@@ -124,6 +124,5 @@ export const pickAssignableStaff = (
 };
 
 export const formatStaffOption = (
-  staff: Pick<StaffMember, 'fullName' | 'code'>
-): string =>
-  staff.code ? `${staff.fullName} (${staff.code})` : staff.fullName;
+  staff: Pick<StaffMember, 'fullName'>
+): string => staff.fullName;

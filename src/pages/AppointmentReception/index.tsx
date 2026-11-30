@@ -39,6 +39,8 @@ const AppointmentReceptionPage = () => {
       {state.showsToday && (
         <ReceptionTodayOverview
           date={state.today.date}
+          from={state.filterFrom}
+          to={state.filterTo}
           counts={state.today.counts}
           error={state.today.error}
           selected={state.selectedTodayGroup}
@@ -49,7 +51,6 @@ const AppointmentReceptionPage = () => {
         />
       )}
       <AppointmentFilters
-        status={state.filterStatus}
         isOnline={state.filterIsOnline}
         code={state.filterCode}
         singleDate={state.isReceptionist}
@@ -57,7 +58,6 @@ const AppointmentReceptionPage = () => {
         to={state.filterTo}
         loading={state.loading}
         hasFilters={state.hasFilters}
-        onStatusChange={state.handleFilterStatus}
         onIsOnlineChange={state.handleFilterIsOnline}
         onCodeChange={state.handleFilterCode}
         onDateRangeChange={state.handleFilterDateRange}

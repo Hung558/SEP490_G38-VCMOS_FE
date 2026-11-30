@@ -29,7 +29,6 @@ import type { Product } from '@/services/ProductService';
 import MedicalRecordService, {
   DURATION_DAYS_MAX,
   DURATION_DAYS_MIN,
-  MSG_SOAP_REQUIRED,
   PRESCRIPTION_TEXT_MAX,
   SOAP_FIELDS,
   SOAP_LOCKED_FIELD,
@@ -200,7 +199,9 @@ const SoapForm = ({
           errors: ['Bắt buộc nhập khi hoàn tất ca khám'],
         }))
       );
-      toast.error(MSG_SOAP_REQUIRED);
+      toast.error(
+        'Vui lòng nhập đủ kết quả khám lâm sàng, chẩn đoán và phác đồ điều trị trước khi hoàn tất ca khám.'
+      );
       return;
     }
     if (writing.current) return;
@@ -255,7 +256,7 @@ const SoapForm = ({
         <SectionBlock>
           <div className="section-title">
             <span className="section-step">1</span>
-            Bệnh án SOAP
+            Bệnh án
           </div>
           <Row gutter={12}>
             {SOAP_FIELDS.map(field =>
@@ -265,7 +266,7 @@ const SoapForm = ({
                 <Col xs={24} lg={12} key={field.key}>
                   <Form.Item
                     name={field.key}
-                    label={`${field.letter} · ${field.label}`}
+                    label={field.label}
                     extra="Hệ thống tự điền từ phiếu tiếp nhận hoặc ghi chú khách để lại khi đặt lịch; không sửa được."
                   >
                     <Input.TextArea
@@ -281,7 +282,7 @@ const SoapForm = ({
                 <Col xs={24} lg={12} key={field.key}>
                   <Form.Item
                     name={field.key}
-                    label={`${field.letter} · ${field.label}`}
+                    label={field.label}
                     rules={[
                       {
                         max: SOAP_TEXT_MAX,

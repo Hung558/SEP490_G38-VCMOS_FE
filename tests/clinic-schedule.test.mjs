@@ -345,3 +345,17 @@ test('off shifts of the staff schedule shade their part of the row', () => {
   assert.ok(eve.length === 1 && close(eve[0].widthPct, 100));
   assert.deepEqual(offBandsInView(undefined, getScheduleView('day')), []);
 });
+
+test('clinical schedule row names omit internal account codes for both staff roles', () => {
+  const people = [
+    vet('VET-123', 'Nguyễn Minh Anh'),
+    groomer('GRM-123', 'Trần Ngọc Lan'),
+  ];
+  const rows = buildScheduleRows(people, []);
+  for (const person of people) {
+    assert.equal(
+      rows.find(row => row.key === person._id).name,
+      person.fullName
+    );
+  }
+});

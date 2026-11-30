@@ -231,7 +231,7 @@ const SoapRecord = ({ record }: { record: PetTimelineSoapRecord }) => {
     ['Ghi chú', record.notes],
   ].filter((field): field is [string, string] => Boolean(field[1]?.trim()));
   return (
-    <Card size="small" title="Bệnh án SOAP">
+    <Card size="small" title="Bệnh án">
       <div className="timeline-soap">
         {fields.map(([title, value]) => (
           <div className="timeline-soap-field" key={title}>

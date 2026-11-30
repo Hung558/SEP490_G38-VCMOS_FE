@@ -247,13 +247,6 @@ const StaffCard = styled.div<{ $accent: string; $tint: string }>`
       text-overflow: ellipsis;
       white-space: nowrap;
     }
-
-    .code {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 12px;
-      color: #94a3b8;
-      letter-spacing: 0.4px;
-    }
   }
 
   .role-chip {
@@ -527,7 +520,6 @@ const DoctorsSection: React.FC = () => {
               <h3 title={getStaffDisplayName(member)}>
                 {getStaffDisplayName(member)}
               </h3>
-              {member.code && <div className="code">{member.code}</div>}
             </div>
             <span className="role-chip">{profile.badge}</span>
           </div>

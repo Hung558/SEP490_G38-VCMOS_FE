@@ -15,18 +15,34 @@ test('user-facing source text does not expose internal requirement codes', () =>
         inspect(path);
       } else if (/\.tsx?$/.test(path)) {
         const text = readFileSync(path, 'utf8');
-        const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true);
+        const source = ts.createSourceFile(
+          path,
+          text,
+          ts.ScriptTarget.Latest,
+          true
+        );
         function visit(node) {
           // Inspect text nodes only: implementation identifiers and comments
           // intentionally retain traceability to the specification.
-          if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)
-            || ts.isTemplateHead(node) || ts.isTemplateMiddle(node)
-            || ts.isTemplateTail(node) || ts.isJsxText(node)) {
+          if (
+            ts.isStringLiteral(node) ||
+            ts.isNoSubstitutionTemplateLiteral(node) ||
+            ts.isTemplateHead(node) ||
+            ts.isTemplateMiddle(node) ||
+            ts.isTemplateTail(node) ||
+            ts.isJsxText(node)
+          ) {
             const start = node.getStart(source);
             const raw = text.slice(start, node.end);
-            if (/\((?:(?:BR|SCR|UC)-\d+|MSG\d+)(?:\s*,\s*(?:(?:BR|SCR|UC)-\d+|MSG\d+))*\)/.test(raw)) {
+            if (
+              /\((?:(?:BR|SCR|UC)-\d+|MSG\d+)(?:\s*,\s*(?:(?:BR|SCR|UC)-\d+|MSG\d+))*\)/.test(
+                raw
+              )
+            ) {
               const { line } = source.getLineAndCharacterOfPosition(start);
-              violations.push(`${relative(root, path)}:${line + 1}: ${raw.trim()}`);
+              violations.push(
+                `${relative(root, path)}:${line + 1}: ${raw.trim()}`
+              );
             }
           }
           ts.forEachChild(node, visit);
@@ -40,7 +56,10 @@ test('user-facing source text does not expose internal requirement codes', () =>
 });
 
 test('clinic header omits account summary and email badge without removing sidebar actions', () => {
-  const source = readFileSync(new URL('../src/components/layout/MainLayout/index.tsx', import.meta.url), 'utf8');
+  const source = readFileSync(
+    new URL('../src/components/layout/MainLayout/index.tsx', import.meta.url),
+    'utf8'
+  );
   assert.doesNotMatch(source, /EmailVerifyBadge|MenuUser|<Popover|top-user/);
   assert.match(source, /<Breadcrumb\s*\/>/);
   assert.match(source, /styles\.userInfoRow/);
@@ -49,8 +68,14 @@ test('clinic header omits account summary and email badge without removing sideb
 });
 
 test('owner dashboard navigation tabs use plain text labels', () => {
-  const source = readFileSync(new URL('../src/pages/Dashboard/index.tsx', import.meta.url), 'utf8');
-  for (const [key, label] of [['pets', 'Quản lí thú cưng'], ['appointments', 'Quản lí lịch đặt']]) {
+  const source = readFileSync(
+    new URL('../src/pages/Dashboard/index.tsx', import.meta.url),
+    'utf8'
+  );
+  for (const [key, label] of [
+    ['pets', 'Quản lí thú cưng'],
+    ['appointments', 'Quản lí lịch đặt'],
+  ]) {
     assert.ok(source.includes(`{ key: '${key}', label: '${label}' }`));
   }
   // 26/11: "Hành trình của bé" is its own sidebar page, not a dashboard tab
@@ -58,13 +83,40 @@ test('owner dashboard navigation tabs use plain text labels', () => {
 });
 
 test('booking card title has no decorative emoji', () => {
-  const source = readFileSync(new URL('../src/pages/Dashboard/index.tsx', import.meta.url), 'utf8');
+  const source = readFileSync(
+    new URL('../src/pages/Dashboard/index.tsx', import.meta.url),
+    'utf8'
+  );
   assert.match(source, /title="Đặt lịch khám mới"/);
   assert.doesNotMatch(source, /📝 Đặt lịch khám mới/);
 });
 
 test('dashboard section headings have no decorative emoji', () => {
-  const source = readFileSync(new URL('../src/pages/Dashboard/index.tsx', import.meta.url), 'utf8');
+  const source = readFileSync(
+    new URL('../src/pages/Dashboard/index.tsx', import.meta.url),
+    'utf8'
+  );
   assert.ok(source.includes('<span>Danh Sách Lịch Hẹn Khám Trực Tuyến</span>'));
   assert.ok(source.includes('<span>Hồ Sơ Thú Cưng Của Tôi</span>'));
+});
+
+test('public clinical staff cards show names without internal user codes', () => {
+  const source = readFileSync(
+    new URL('../src/pages/Home/components/DoctorsSection.tsx', import.meta.url),
+    'utf8'
+  );
+  assert.doesNotMatch(source, /member\.code/);
+  assert.match(source, /getStaffDisplayName\(member\)/);
+});
+
+test('staff profile uses the descriptive medical record screen title', () => {
+  const source = readFileSync(
+    new URL(
+      '../src/pages/Profile/components/profileContent.ts',
+      import.meta.url
+    ),
+    'utf8'
+  );
+  assert.match(source, /name: 'Bệnh án'/);
+  assert.doesNotMatch(source, /name: 'Bệnh án SOAP'/);
 });

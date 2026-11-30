@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {
   getReceptionNextAction,
   getReceptionTodayCountQuery,
-  getSelectedReceptionTodayGroup,
+  getSelectedReceptionGroup,
+  getReceptionCountQuery,
   getServicesNotQueued,
   readReceptionTodayCount,
   RECEPTION_TODAY_GROUPS,
@@ -37,6 +38,9 @@ test('today count requests use limit 1 and only appointments dated today', () =>
       { ...today, page: 1, limit: 1, status: 'CheckedIn' },
       { ...today, page: 1, limit: 1, status: 'InProgress' },
       { ...today, page: 1, limit: 1, status: 'WaitOwner' },
+      { ...today, page: 1, limit: 1, status: 'Done' },
+      { ...today, page: 1, limit: 1, status: 'Cancelled' },
+      { ...today, page: 1, limit: 1, status: 'Overdue' },
     ]
   );
 });
@@ -56,49 +60,54 @@ test('reads the paginated total, never a page length or a fabricated zero', () =
   assert.throws(() => readReceptionTodayCount({ data: [] }), /tổng số/);
 });
 
-test('selected group is derived from the current day and exact table filters', () => {
-  assert.equal(getSelectedReceptionTodayGroup(day, today), 'total');
-  assert.equal(
-    getSelectedReceptionTodayGroup(day, { ...today, status: 'Booked' }),
-    'booked'
+test('status tiles cover every order status and remain selected in any date/search scope', () => {
+  const statuses = [
+    'Booked',
+    'CheckedIn',
+    'InProgress',
+    'WaitOwner',
+    'Done',
+    'Cancelled',
+    'Overdue',
+  ];
+  assert.deepEqual(
+    RECEPTION_TODAY_GROUPS.map(g => g.status),
+    [undefined, ...statuses]
   );
-  // Every group, at-clinic ones included, is selected only with today's date
-  assert.equal(
-    getSelectedReceptionTodayGroup(day, { ...today, status: 'WaitOwner' }),
-    'waitOwner'
-  );
-  assert.equal(
-    getSelectedReceptionTodayGroup(day, { ...today, status: 'InProgress' }),
-    'inProgress'
-  );
-  assert.equal(
-    getSelectedReceptionTodayGroup(day, { ...today, status: 'CheckedIn' }),
-    'checkedIn'
-  );
-  assert.equal(
-    getSelectedReceptionTodayGroup(day, { status: 'WaitOwner' }),
-    undefined
-  );
-  assert.equal(
-    getSelectedReceptionTodayGroup(day, { status: 'Booked' }),
-    undefined
-  );
-  assert.equal(
-    getSelectedReceptionTodayGroup(day, { ...today, status: 'Done' }),
-    undefined
-  );
-  assert.equal(
-    getSelectedReceptionTodayGroup(day, { ...today, isOnline: false }),
-    undefined
-  );
-  assert.equal(
-    getSelectedReceptionTodayGroup(day, { ...today, code: 'APT-123456' }),
-    undefined
-  );
-  assert.equal(
-    getSelectedReceptionTodayGroup(day, { ...today, from: '2026-11-12' }),
-    undefined
-  );
+  assert.equal(getSelectedReceptionGroup(), 'total');
+  for (const status of statuses) {
+    const selected = getSelectedReceptionGroup(status);
+    assert.equal(
+      RECEPTION_TODAY_GROUPS.find(g => g.key === selected).status,
+      status
+    );
+  }
+});
+
+test('count tiles preserve date range, source and code while ignoring table pagination', () => {
+  const scope = {
+    from: '2026-11-01',
+    to: '2026-11-30',
+    code: 'APT-ABC123',
+    isOnline: false,
+  };
+  for (const group of RECEPTION_TODAY_GROUPS) {
+    assert.deepEqual(getReceptionCountQuery(scope, group.status), {
+      ...scope,
+      page: 1,
+      limit: 1,
+      ...(group.status ? { status: group.status } : {}),
+    });
+  }
+  assert.deepEqual(getReceptionCountQuery({}, undefined), {
+    page: 1,
+    limit: 1,
+  });
+  assert.deepEqual(getReceptionCountQuery({}, 'Done'), {
+    page: 1,
+    limit: 1,
+    status: 'Done',
+  });
 });
 
 test('next action preserves Check-in and uses Detail with status-specific guidance', () => {

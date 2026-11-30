@@ -58,7 +58,7 @@ const MedicalRecordModal = ({
       title={
         <Space>
           <MedicineBoxOutlined style={{ color: '#0d9488' }} />
-          <span>Bệnh án SOAP</span>
+          <span>Bệnh án</span>
         </Space>
       }
       open={Boolean(appointmentServiceId)}
