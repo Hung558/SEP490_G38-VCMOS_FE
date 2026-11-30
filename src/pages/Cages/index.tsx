@@ -17,6 +17,10 @@ import CageFormModal from './components/CageFormModal';
 import CageBoard from './components/CageBoard';
 import CageBoardActionModal from './components/CageBoardActionModal';
 import { useCageBoard } from './components/useCageBoard';
+import {
+  getAssignmentOrder,
+  getOrderPetId,
+} from './components/cageBoardHelpers';
 import CageAssignmentHistory from './components/CageAssignmentHistory';
 import CageSummaryBar from './components/CageSummaryBar';
 
@@ -51,7 +55,8 @@ const CagesPage = () => {
   const board = useCageBoard({
     active: view === 'board',
     // GET /cage-assignments is open to clinic staff only (Admin gets 403)
-    canSeeOccupants: !state.isAdmin,
+    canSeeAssignments: !state.isAdmin,
+    canReadOwner: state.isAdmin || state.isReceptionist,
     isReceptionist: state.isReceptionist,
     isVeterinarian: state.isVeterinarian,
     canAssign: state.canAssign,
@@ -63,11 +68,35 @@ const CagesPage = () => {
     return saved;
   };
 
-  const deleteCage = async () => {
-    const deleted = await state.deleteCage();
-    void board.refresh();
+  const deleteCage = async (source: 'detail' | 'form') => {
+    const deleted = await state.deleteCage(source);
+    if (view === 'board' && deleted) void board.refresh();
     return deleted;
   };
+
+  const openDetail = (id: string) => {
+    void state.openDetail(id);
+    if (view !== 'board') void board.refresh();
+  };
+
+  const cageId = state.detailCage?._id;
+  const detailAssignment = board.layout?.cages.find(
+    cage => cage._id === cageId
+  )?.activeAssignment;
+  const detailFallback = cageId
+    ? board.assignmentsByCage.get(cageId)
+    : undefined;
+  const detailOrder = detailFallback
+    ? getAssignmentOrder(detailFallback)
+    : undefined;
+  const occupantKey =
+    detailAssignment?.orderId ??
+    detailAssignment?.pet?._id ??
+    getOrderPetId(detailOrder?.order) ??
+    detailOrder?.id;
+  const detailOccupant = occupantKey
+    ? board.occupants.get(occupantKey)
+    : undefined;
 
   return (
     <PageWrapper>
@@ -99,7 +128,6 @@ const CagesPage = () => {
               layout={board.layout}
               assignmentsByCage={board.assignmentsByCage}
               occupants={board.occupants}
-              cageHistory={board.cageHistory}
               loaded={board.loaded}
               error={board.error}
               lastUpdated={board.lastUpdated}
@@ -107,6 +135,7 @@ const CagesPage = () => {
               isAdmin={state.isAdmin}
               onCreate={state.openCreateForm}
               onEdit={state.openEditForm}
+              onDetail={openDetail}
               canAssign={state.canAssign}
               canRelease={board.canReleaseCage}
               onRefresh={() => void board.refresh()}
@@ -158,7 +187,7 @@ const CagesPage = () => {
                 onPageChange={state.setPage}
                 onRetry={state.retryList}
                 onResetFilters={state.resetFilters}
-                onDetail={state.openDetail}
+                onDetail={openDetail}
                 onEdit={state.openEditForm}
               />
             </>
@@ -183,6 +212,18 @@ const CagesPage = () => {
         loading={state.detailLoading}
         error={state.detailError}
         cage={state.detailCage}
+        assignment={{
+          petName: detailAssignment?.pet?.name ?? detailOccupant?.petName,
+          photoUrl: detailOccupant?.photoUrl,
+          ownerName: detailOccupant?.ownerName,
+          ownerPhone: detailOccupant?.ownerPhone,
+          orderCode: detailAssignment?.orderCode ?? detailOrder?.order?.code,
+          assignedAt:
+            detailAssignment?.assignedAt ?? detailFallback?.assignedAt,
+        }}
+        deleting={state.saving}
+        deleteError={state.detailDeleteError}
+        onDelete={state.isAdmin ? () => deleteCage('detail') : undefined}
         onClose={state.closeDetail}
       />
 
@@ -193,7 +234,7 @@ const CagesPage = () => {
           editingCage={state.editingCage}
           creatingAt={state.creatingAt}
           onBoard={view === 'board'}
-          onDelete={deleteCage}
+          onDelete={() => deleteCage('form')}
           saving={state.saving}
           fieldErrors={state.formFieldErrors}
           generalError={state.formGeneralError}

@@ -13,12 +13,10 @@ import {
 import { useEffect } from 'react';
 import {
   CAGE_SIZES,
-  CAGE_STATUSES,
   cageZoneLabels,
   formatCageCoordinates,
   getCageZone,
   cageSizeLabels,
-  cageStatusLabels,
   validateCageLabel,
   validateCageSize,
   type Cage,
@@ -70,12 +68,10 @@ const CageFormModal = ({
             gridCol: editingCage.gridCol,
             maxWeightKg: editingCage.maxWeightKg ?? null,
             isIsolated: Boolean(editingCage.isIsolated),
-            status: editingCage.status,
           }
         : {
             zone: 'Holding',
             isIsolated: false,
-            status: 'Available',
             ...creatingAt,
           }
     );
@@ -258,18 +254,6 @@ const CageFormModal = ({
               <Checkbox>Chuồng cách ly</Checkbox>
             </Form.Item>
           </>
-        )}
-
-        {!onBoard && (
-          <Form.Item name="status" label="Trạng thái chuồng" required>
-            <Select
-              options={CAGE_STATUSES.map(s => ({
-                label: cageStatusLabels[s],
-                value: s,
-              }))}
-              disabled={saving}
-            />
-          </Form.Item>
         )}
       </Form>
     </Modal>

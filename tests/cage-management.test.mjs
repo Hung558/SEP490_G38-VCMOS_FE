@@ -67,16 +67,6 @@ test('validateCageIsolation enforces boolean when provided', () => {
   assert.match(helpers.validateCageIsolation(1), /cách ly không hợp lệ/);
 });
 
-test('validateCageStatus enforces Available or Occupied', () => {
-  assert.equal(helpers.validateCageStatus('Available'), undefined);
-  assert.equal(helpers.validateCageStatus('Occupied'), undefined);
-  assert.equal(helpers.validateCageStatus(undefined), undefined);
-  assert.match(
-    helpers.validateCageStatus('Unknown'),
-    /chuồng không hợp lệ/
-  );
-});
-
 test('validateCageCreateForm validates all required fields', () => {
   const invalid = helpers.validateCageCreateForm({});
   assert.ok(invalid.label);
@@ -90,7 +80,6 @@ test('validateCageCreateForm validates all required fields', () => {
     gridRow: 1,
     gridCol: 2,
     isIsolated: false,
-    status: 'Available',
   });
   assert.deepEqual(valid, {});
 });
@@ -111,7 +100,6 @@ test('validateCageUpdateForm requires at least one field and validates provided 
   const validFull = helpers.validateCageUpdateForm({
     label: 'B-02',
     size: 'L',
-    status: 'Occupied',
     isIsolated: false,
   });
   assert.deepEqual(validFull, {});
@@ -135,9 +123,8 @@ test('buildCageCreatePayload whitelists only documented fields', () => {
     gridCol: 4,
     maxWeightKg: 40,
     isIsolated: true,
-    status: 'Occupied',
   });
-  assert.equal(Object.keys(payload).length, 8);
+  assert.equal(Object.keys(payload).length, 7);
   assert.equal(
     helpers.buildCageCreatePayload({
       label: 'N-01',
@@ -175,7 +162,7 @@ test('buildCageUpdatePayload includes only provided fields with trimmed label', 
     size: 'S',
     status: 'Available',
   });
-  assert.deepEqual(multi, { size: 'S', status: 'Available' });
+  assert.deepEqual(multi, { size: 'S' });
 
   assert.deepEqual(helpers.buildCageUpdatePayload({ zone: 'InpatientWard' }), {
     zone: 'InpatientWard',

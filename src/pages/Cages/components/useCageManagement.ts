@@ -57,6 +57,9 @@ export const useCageManagement = ({ pageSize }: UseCageManagementOptions) => {
   const [detailOpen, setDetailOpen] = useState(false);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailCage, setDetailCage] = useState<Cage | null>(null);
+  const [detailDeleteError, setDetailDeleteError] = useState<string | null>(
+    null
+  );
   const [detailError, setDetailError] = useState<string | null>(null);
 
   // Form states (Admin only)
@@ -178,6 +181,7 @@ export const useCageManagement = ({ pageSize }: UseCageManagementOptions) => {
     setDetailOpen(true);
     setDetailLoading(true);
     setDetailError(null);
+    setDetailDeleteError(null);
     setDetailCage(null);
 
     try {
@@ -208,6 +212,7 @@ export const useCageManagement = ({ pageSize }: UseCageManagementOptions) => {
     setDetailOpen(false);
     setDetailCage(null);
     setDetailError(null);
+    setDetailDeleteError(null);
   };
 
   // Create & Edit workflows (Admin only)
@@ -276,9 +281,7 @@ export const useCageManagement = ({ pageSize }: UseCageManagementOptions) => {
       } else {
         if (!editingCage?._id) return false;
         const payload = buildCageUpdatePayload(
-          editingCage.status === 'Occupied'
-            ? { label: values.label, status: values.status }
-            : values
+          editingCage.status === 'Occupied' ? { label: values.label } : values
         );
         const response = await CageService.updateCage(editingCage._id, payload);
         toast.success(response?.message || 'Cập nhật chuồng thành công');
@@ -297,19 +300,26 @@ export const useCageManagement = ({ pageSize }: UseCageManagementOptions) => {
     }
   };
 
-  const deleteCage = async (): Promise<boolean> => {
-    if (!isAdmin || saving || editingCage?.status !== 'Available') return false;
+  const deleteCage = async (source: 'detail' | 'form'): Promise<boolean> => {
+    const fromDetail = source === 'detail';
+    const cage = fromDetail ? detailCage : editingCage;
+    if (!isAdmin || saving || cage?.status !== 'Available') return false;
+    const setDeleteError = fromDetail
+      ? setDetailDeleteError
+      : setFormGeneralError;
     setSaving(true);
-    setFormGeneralError(null);
-    setFormFieldErrors({});
+    setDeleteError(null);
+    if (!fromDetail) setFormFieldErrors({});
     try {
-      await CageService.deleteCage(editingCage._id);
+      await CageService.deleteCage(cage._id);
       toast.success('Đã xóa chuồng khỏi sơ đồ');
-      closeForm();
-      void fetchCages();
+      if (fromDetail) closeDetail();
+      else closeForm();
+      if (cages.length === 1 && page > 1) setPage(page - 1);
+      else void fetchCages();
       return true;
     } catch (err: unknown) {
-      setFormGeneralError(extractApiError(err).message);
+      setDeleteError(extractApiError(err).message);
       return false;
     } finally {
       setSaving(false);
@@ -347,6 +357,7 @@ export const useCageManagement = ({ pageSize }: UseCageManagementOptions) => {
     detailLoading,
     detailCage,
     detailError,
+    detailDeleteError,
     openDetail,
     closeDetail,
     formOpen,

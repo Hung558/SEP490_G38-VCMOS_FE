@@ -9,7 +9,6 @@ import CageService, {
 import CageAssignmentService from '@/services/CageAssignmentService';
 import AppointmentOrderService, {
   extractApiError,
-  getAppointmentOwnerName,
   getAppointmentOwnerPhone,
   getAppointmentPetName,
 } from '@/services/AppointmentOrderService';
@@ -38,7 +37,8 @@ interface UseCageBoardOptions {
   /** Board view is on screen; polling stops otherwise */
   active: boolean;
   /** Clinic staff can read cage assignments (Admin gets 403) */
-  canSeeOccupants: boolean;
+  canSeeAssignments: boolean;
+  canReadOwner: boolean;
   /** Receptionist can look orders up (owner phone) and assign/move/release */
   isReceptionist: boolean;
   isVeterinarian: boolean;
@@ -47,7 +47,8 @@ interface UseCageBoardOptions {
 
 export const useCageBoard = ({
   active,
-  canSeeOccupants,
+  canSeeAssignments,
+  canReadOwner,
   isReceptionist,
   isVeterinarian,
   canAssign,
@@ -73,18 +74,17 @@ export const useCageBoard = ({
     };
   }, []);
 
-  // Pet name/photo/weight (any clinic staff) and owner (Receptionist), fetched once per order
+  // Reuse loaded pet and owner details across layout polls.
   const loadOccupant = useCallback(
-    async (orderId: string, order?: StaffAppointment) => {
-      if (occupantRequestedRef.current.has(orderId)) return;
-      occupantRequestedRef.current.add(orderId);
+    async (key: string, petId?: string, orderCode?: string) => {
+      if (occupantRequestedRef.current.has(key)) return;
+      occupantRequestedRef.current.add(key);
       const occupant: CageOccupant = {};
-      const petId = getOrderPetId(order);
       const [petResult, orderResult] = await Promise.allSettled([
         petId ? PetService.getPetById(petId) : Promise.resolve(undefined),
-        isReceptionist && order?.code
+        canReadOwner && orderCode
           ? AppointmentOrderService.listStaffAppointments({
-              code: order.code,
+              code: orderCode,
               page: 1,
               limit: 1,
             })
@@ -97,50 +97,38 @@ export const useCageBoard = ({
         occupant.weight = pet.weight;
       }
       if (orderResult.status === 'fulfilled' && orderResult.value) {
-        const full = orderResult.value.data?.find(o => o._id === orderId);
+        const full = orderResult.value.data?.find(o => o._id === key);
         if (full) {
           occupant.petName =
             occupant.petName || getAppointmentPetName(full.petId);
-          occupant.ownerName = getAppointmentOwnerName(full.ownerId);
+          occupant.ownerName =
+            typeof full.ownerId === 'object'
+              ? full.ownerId?.fullName
+              : undefined;
           const phone = getAppointmentOwnerPhone(full.ownerId);
           occupant.ownerPhone = phone !== '-' ? phone : undefined;
         }
       }
       if (!mountedRef.current) return;
-      // Nothing loaded: allow a later refresh to try again
-      if (!occupant.petName && !occupant.ownerName) {
-        occupantRequestedRef.current.delete(orderId);
-        return;
+      if (
+        petResult.status === 'rejected' ||
+        orderResult.status === 'rejected'
+      ) {
+        occupantRequestedRef.current.delete(key);
       }
-      setOccupants(prev => new Map(prev).set(orderId, occupant));
-    },
-    [isReceptionist]
-  );
-
-  // An Occupied cage with no open assignment: its latest assignment (null = never
-  // assigned), so the card tells what really happened instead of guessing
-  const [cageHistory, setCageHistory] = useState<
-    Map<string, CageAssignment | null>
-  >(() => new Map());
-  const historyCheckedRef = useRef(new Map<string, string>());
-
-  const loadCageHistory = useCallback(async (cage: Cage) => {
-    const stamp = cage.updatedAt || '';
-    if (historyCheckedRef.current.get(cage._id) === stamp) return;
-    historyCheckedRef.current.set(cage._id, stamp);
-    try {
-      // Newest first (assignedAt descending)
-      const res = await CageAssignmentService.listCageAssignments({
-        cageId: cage._id,
+      setOccupants(prev => {
+        const previous = prev.get(key);
+        return new Map(prev).set(key, {
+          petName: occupant.petName ?? previous?.petName,
+          photoUrl: occupant.photoUrl ?? previous?.photoUrl,
+          weight: occupant.weight ?? previous?.weight,
+          ownerName: occupant.ownerName ?? previous?.ownerName,
+          ownerPhone: occupant.ownerPhone ?? previous?.ownerPhone,
+        });
       });
-      if (!mountedRef.current) return;
-      setCageHistory(prev =>
-        new Map(prev).set(cage._id, (res.data || [])[0] ?? null)
-      );
-    } catch {
-      historyCheckedRef.current.delete(cage._id);
-    }
-  }, []);
+    },
+    [canReadOwner]
+  );
 
   // A refresh asked for while one is running (e.g. right after a mutation) runs next
   const pendingRef = useRef(false);
@@ -155,7 +143,7 @@ export const useCageBoard = ({
     try {
       const [layoutRes, assignmentRes] = await Promise.all([
         CageService.getLayout(),
-        canSeeOccupants
+        canSeeAssignments
           ? CageAssignmentService.listCageAssignments({ active: true })
           : Promise.resolve(undefined),
       ]);
@@ -165,21 +153,23 @@ export const useCageBoard = ({
       setAssignments(open);
       setError(null);
       setLastUpdated(new Date());
-      for (const assignment of open) {
-        const { id, order } = getAssignmentOrder(assignment);
-        if (id) void loadOccupant(id, order);
-      }
-      if (canSeeOccupants) {
-        const openByCage = indexOpenAssignmentsByCage(open);
-        for (const cage of layoutRes.data.cages) {
-          if (
-            cage.status === 'Occupied' &&
-            !cage.activeAssignment &&
-            !openByCage.has(cage._id)
-          ) {
-            void loadCageHistory(cage);
-          }
-        }
+      const openByCage = indexOpenAssignmentsByCage(open);
+      for (const cage of layoutRes.data.cages) {
+        if (cage.status !== 'Occupied') continue;
+        const activeAssignment = cage.activeAssignment;
+        const fallback = openByCage.get(cage._id);
+        const fallbackOrder = fallback
+          ? getAssignmentOrder(fallback)
+          : undefined;
+        const petId =
+          activeAssignment?.pet?._id ?? getOrderPetId(fallbackOrder?.order);
+        const key = activeAssignment?.orderId ?? petId ?? fallbackOrder?.id;
+        if (key)
+          void loadOccupant(
+            key,
+            petId,
+            activeAssignment?.orderCode ?? fallbackOrder?.order?.code
+          );
       }
     } catch (err: unknown) {
       if (!mountedRef.current) return;
@@ -192,7 +182,7 @@ export const useCageBoard = ({
         void refreshRef.current();
       }
     }
-  }, [canSeeOccupants, loadOccupant, loadCageHistory]);
+  }, [canSeeAssignments, loadOccupant]);
   refreshRef.current = refresh;
 
   // Poll while the board is on screen and the browser tab is visible
@@ -324,7 +314,6 @@ export const useCageBoard = ({
     cages: layout?.cages ?? [],
     assignmentsByCage,
     occupants,
-    cageHistory,
     loaded,
     error,
     lastUpdated,
