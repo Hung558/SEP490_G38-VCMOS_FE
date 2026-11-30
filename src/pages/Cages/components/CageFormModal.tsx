@@ -118,9 +118,10 @@ const CageFormModal = ({
       footer={(_, { CancelBtn, OkBtn }) => (
         <Space wrap style={{ width: '100%', justifyContent: 'space-between' }}>
           <span>
-            {onBoard && isEditing && !locked && (
+            {isEditing && !locked && (
               <Popconfirm
                 title={`Xóa chuồng ${editingCage?.label} khỏi sơ đồ?`}
+                description="Chuồng sẽ bị ẩn khỏi sơ đồ; lịch sử cũ vẫn được giữ và có thể tái sử dụng nhãn hoặc vị trí."
                 okText="Xóa chuồng"
                 cancelText="Hủy"
                 okButtonProps={{ danger: true }}

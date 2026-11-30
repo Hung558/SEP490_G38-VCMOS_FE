@@ -5,6 +5,7 @@ import type {
   CageFormValues,
   CageListParams,
   CagePosition,
+  CageQueryStatus,
   CageSize,
   CageSort,
   CageStatus,
@@ -48,6 +49,11 @@ export const canCageHoldPet = (
 
 export const CAGE_SIZES: CageSize[] = ['S', 'M', 'L', 'XL'];
 export const CAGE_STATUSES: CageStatus[] = ['Available', 'Occupied'];
+export const CAGE_QUERY_STATUSES: CageQueryStatus[] = [
+  'Available',
+  'Occupied',
+  'Deleted',
+];
 export const CAGE_SORTS: CageSort[] = [
   'label',
   '-label',
@@ -256,7 +262,7 @@ export const buildCageQuery = (
   if (!filters) return {};
   const query: Record<string, string | number> = {};
 
-  if (filters.status && CAGE_STATUSES.includes(filters.status)) {
+  if (filters.status && CAGE_QUERY_STATUSES.includes(filters.status)) {
     query.status = filters.status;
   }
 
@@ -376,7 +382,10 @@ export const extractApiError = (
         ''
       )
       .replace('phải là một trong: Holding, InpatientWard', 'không hợp lệ')
-      .replace('phải là một trong: Available, Occupied', 'không hợp lệ')
+      .replace(
+        /phải là một trong: Available, Occupied(?:, Deleted)?/,
+        'không hợp lệ'
+      )
       .replace('phải là true hoặc false', 'không hợp lệ');
   let message = localize(
     resData?.message ||

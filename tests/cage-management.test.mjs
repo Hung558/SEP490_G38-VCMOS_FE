@@ -226,12 +226,24 @@ test('extractApiError extracts 409 duplicate label, 400 validation and 403 messa
   for (const [message, expected] of [
     ['Vị trí ô (gridRow, gridCol) trong khu vực này đã có chuồng khác', 'Vị trí ô trong khu vực này đã có chuồng khác'],
     ['Không thể xóa chuồng đang có thú cưng (Occupied)', 'Không thể xóa chuồng đang có thú cưng'],
+    ['Không thể xóa chuồng đang có thú cưng lưu giữ hoặc nội trú', 'Không thể xóa chuồng đang có thú cưng lưu giữ hoặc nội trú'],
+    ['Chuồng vừa chuyển trạng thái hoặc đã bị xóa, không thể thực hiện', 'Chuồng vừa chuyển trạng thái hoặc đã bị xóa, không thể thực hiện'],
     ['Chuồng đã có lịch sử sử dụng/phân công, không thể xóa để bảo toàn dữ liệu kiểm toán (BR-22)', 'Chuồng đã có lịch sử sử dụng/phân công, không thể xóa để bảo toàn dữ liệu kiểm toán'],
   ]) {
     const conflict = helpers.extractApiError({ response: { status: 409, data: { message } } });
     assert.equal(conflict.message, expected);
     assert.deepEqual(conflict.fieldErrors, {});
   }
+
+  const queryStatusErr = helpers.extractApiError({
+    response: {
+      status: 400,
+      data: { message: 'Trạng thái chuồng phải là một trong: Available, Occupied, Deleted' },
+    },
+  });
+  assert.equal(queryStatusErr.status, 400);
+  assert.equal(queryStatusErr.message, 'Trạng thái chuồng không hợp lệ');
+  assert.deepEqual(helpers.buildCageQuery({ status: 'Deleted' }), { status: 'Deleted' });
 
   const valErr = helpers.extractApiError({
     response: {
