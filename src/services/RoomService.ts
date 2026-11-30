@@ -1,24 +1,45 @@
 import api from './01_axios';
+import type { Service } from './ServiceService/types';
+import type { ClinicalStaffRole, StaffMember } from '../types/api/staff.api';
 
-export type RoomType = 'Grooming' | 'Paraclinical';
-export type RoomRole = 'Groomer' | 'Veterinarian';
+export { displayRoomName, hasDefaultRoomName } from './roomNames';
+
+export type RoomRole = ClinicalStaffRole;
 export type RoomStatus = 'Active' | 'Inactive';
 
-interface RoomFields {
+type RoomStaff = Pick<
+  StaffMember,
+  '_id' | 'code' | 'fullName' | 'role' | 'status'
+>;
+type RoomCatalogueService = Pick<
+  Service,
+  '_id' | 'code' | 'name' | 'category' | 'requiredRole' | 'status'
+>;
+
+export interface RoomWrite {
   name: string;
-  roomType: RoomType;
-  allowedRole: RoomRole;
+  allowedRole: RoomRole | null;
+  staffIds: string[];
+  serviceIds: string[];
 }
 
-export interface Room extends RoomFields {
+export interface Room {
   _id: string;
   code: string;
+  name: string;
+  allowedRole: RoomRole | null;
+  staffIds: (RoomStaff | string)[];
+  serviceIds: (RoomCatalogueService | string)[];
   status: RoomStatus;
+  createdAt?: string;
 }
 
-export const roomTypeLabels: Record<RoomType, string> = {
-  Grooming: 'Phòng Spa',
-  Paraclinical: 'Phòng Cận lâm sàng',
+type RoomFilters = {
+  status?: RoomStatus;
+  allowedRole?: RoomRole;
+  staffId?: string;
+  serviceId?: string;
+  search?: string;
 };
 
 export const roomRoleLabels: Record<RoomRole, string> = {
@@ -26,23 +47,21 @@ export const roomRoleLabels: Record<RoomRole, string> = {
   Veterinarian: 'Bác sĩ thú y',
 };
 
-export const displayRoomName = (name: string): string =>
-  name === 'Grooming Room'
-    ? roomTypeLabels.Grooming
-    : name === 'Paraclinical Room'
-      ? roomTypeLabels.Paraclinical
-      : name;
+export const roomRefId = (ref: string | { _id: string }) =>
+  typeof ref === 'string' ? ref : ref._id;
 
 const roomPath = (id: string) => '/rooms/' + encodeURIComponent(id);
 
 const RoomService = {
   list: (
-    params?: Partial<Pick<Room, 'roomType' | 'allowedRole' | 'status'>>,
+    params?: RoomFilters,
     signal?: AbortSignal
   ): Promise<{ data: Room[] }> => api.get('/rooms', { params, signal }),
-  create: (values: RoomFields): Promise<{ data: Room }> =>
+  get: (id: string, signal?: AbortSignal): Promise<{ data: Room }> =>
+    api.get(roomPath(id), { signal }),
+  create: (values: RoomWrite): Promise<{ data: Room }> =>
     api.post('/rooms', values),
-  update: (id: string, values: RoomFields): Promise<{ data: Room }> =>
+  update: (id: string, values: Partial<RoomWrite>): Promise<{ data: Room }> =>
     api.patch(roomPath(id), values),
   setStatus: (id: string, status: RoomStatus): Promise<{ data: Room }> =>
     api.patch(roomPath(id) + '/status', { status }),
