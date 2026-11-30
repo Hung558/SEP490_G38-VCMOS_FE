@@ -20,8 +20,9 @@ const response = (items, page, limit) => ({
 
 test('only requested statuses select the real API timestamp fields', () => {
   assert.equal(getReceptionSortField('CheckedIn'), 'checkedInAt');
-  for (const status of ['InProgress', 'Done', 'Overdue'])
+  for (const status of ['InProgress', 'Overdue'])
     assert.equal(getReceptionSortField(status), 'updatedAt');
+  assert.equal(getReceptionSortField('Done'), 'endedAt');
   assert.equal(getReceptionSortField('Cancelled'), 'cancelledAt');
   for (const status of [undefined, 'Booked', 'WaitOwner'])
     assert.equal(getReceptionSortField(status), undefined);
@@ -51,6 +52,20 @@ test('newest relevant timestamp first; ties are stable, invalid dates last, inpu
     );
     assert.deepEqual(items, original);
   }
+});
+
+test('Done sorts by endedAt and falls back to updatedAt for orders finished before it existed', () => {
+  const items = [
+    record('legacy-old', { endedAt: null, updatedAt: time('09') }),
+    record('ended-late', { endedAt: time('18'), updatedAt: time('08') }),
+    record('legacy-new', { updatedAt: time('16') }),
+    record('ended-early', { endedAt: time('10'), updatedAt: time('19') }),
+    record('nothing'),
+  ];
+  assert.deepEqual(
+    sortReceptionAppointments(items, 'Done').map(x => x._id),
+    ['ended-late', 'legacy-new', 'ended-early', 'legacy-old', 'nothing']
+  );
 });
 
 test('default order is not changed even if appointment times and status dates differ', () => {

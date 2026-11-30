@@ -114,6 +114,8 @@ export interface StaffAppointment extends AppointmentOrderExtras {
   isOnline: boolean;
   derivedStatus: AppointmentStatus;
   checkedInAt?: string | null;
+  /** When the order became Done (BE 30/11); null for orders finished before */
+  endedAt?: string | null;
   cancelReason?: string | null;
   cancelledAt?: string | null;
   cancelledBy?:
