@@ -7,6 +7,7 @@ import type {
 } from './types';
 import type { ClinicalStaffRole } from '../../types/api/staff.api';
 import { getServiceStaffRole } from '../StaffService/helpers.ts';
+import { hasDefaultRoomName } from '../roomNames.ts';
 
 /** Sub-tasks that still block finishing the main exam (MSG26, BR-13) */
 export const countOpenSubtasks = (
@@ -74,28 +75,34 @@ export const resolveSubtaskTarget = (
 
 export const suggestSubtaskRoom = (
   target: { role?: ClinicalStaffRole },
-  service: { category?: string; defaultRoomId?: string | null } | undefined,
+  service:
+    | { _id: string; category?: string; defaultRoomId?: string | null }
+    | undefined,
   activeRooms: readonly SubtaskRoom[]
 ) => {
-  const role = target.role ?? 'Veterinarian';
-  const defaultRoom = activeRooms.find(
-    room => room._id === service?.defaultRoomId
+  const role =
+    target.role === 'Groomer' || service?.category === 'Grooming'
+      ? 'Groomer'
+      : 'Veterinarian';
+  const oldestFirst = [...activeRooms].sort((a, b) =>
+    (a.createdAt ?? '').localeCompare(b.createdAt ?? '')
   );
-  const roomType: SubtaskRoom['roomType'] =
-    role === 'Groomer' || service?.category === 'Grooming'
-      ? 'Grooming'
-      : 'Paraclinical';
-  const needsRoom = !service && role === 'Groomer';
-  const room =
-    defaultRoom ??
-    activeRooms
-      .filter(
-        room =>
-          room.roomType === roomType &&
-          (!needsRoom || room.allowedRole === role)
+  const mappedRoom = service
+    ? oldestFirst.find(room =>
+        room.serviceIds?.some(ref => refId(ref) === service._id)
       )
-      .sort((a, b) => (a.createdAt ?? '').localeCompare(b.createdAt ?? ''))[0];
-  return { room, roomType, needsRoom };
+    : undefined;
+  // A free-text grooming task needs an explicit room; BE defaults free text to Veterinarian.
+  const needsRoom = !service && role === 'Groomer';
+  const roleRooms = oldestFirst.filter(room => room.allowedRole === role);
+  const room =
+    mappedRoom ??
+    activeRooms.find(room => room._id === service?.defaultRoomId) ??
+    (needsRoom ? roleRooms : oldestFirst).find(room =>
+      hasDefaultRoomName(room.name, role)
+    ) ??
+    roleRooms[0];
+  return { room, needsRoom };
 };
 
 export const SUBTASK_LIMIT = {

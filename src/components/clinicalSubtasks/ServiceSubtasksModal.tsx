@@ -15,10 +15,7 @@ import {
 } from 'antd';
 import viVN from 'antd/locale/vi_VN';
 import { toast } from 'sonner';
-import RoomService, {
-  displayRoomName,
-  roomTypeLabels,
-} from '@/services/RoomService';
+import RoomService, { displayRoomName } from '@/services/RoomService';
 import SubtaskRequestService, {
   getSubtaskError,
   getSubtaskActions,
@@ -229,7 +226,7 @@ const CreateSubtaskForm = ({
                 >
                   {target.room
                     ? displayRoomName(target.room.name)
-                    : roomTypeLabels[target.roomType]}
+                    : 'Hệ thống sẽ xác định phòng khi tạo phiếu'}
                 </Typography.Text>
                 {target.room?.code && (
                   <Tag color="cyan">{target.room.code}</Tag>

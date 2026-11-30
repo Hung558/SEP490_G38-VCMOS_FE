@@ -178,7 +178,7 @@ test('usual task types map to a role; unknown free text uses backend paraclinica
       undefined,
       []
     ),
-    { room: undefined, roomType: 'Paraclinical', needsRoom: false }
+    { room: undefined, needsRoom: false }
   );
 });
 
@@ -203,38 +203,71 @@ test('duplicate catalogue names require an explicit service ID and keep its role
   });
 });
 
-test('room suggestion honors the active service default and otherwise uses the oldest room of the inferred type', () => {
+test('room suggestion follows backend precedence for mapped service, service default and role', () => {
   const vet = {
     _id: 'v',
-    roomType: 'Paraclinical',
+    name: 'Paraclinical Room',
     allowedRole: 'Veterinarian',
+    serviceIds: [],
   };
   const groomer = {
     _id: 'g',
-    roomType: 'Grooming',
+    name: 'Phòng chăm sóc da',
     allowedRole: 'Groomer',
+    serviceIds: [],
     createdAt: '2026-11-05',
   };
   const groomerDefault = {
     ...groomer,
     _id: 'default',
+    name: 'Grooming Room',
     createdAt: '2026-11-15',
   };
-  const active = [groomerDefault, groomer, vet];
+  const mapped = {
+    ...groomer,
+    _id: 'mapped',
+    name: 'Phòng đa năng',
+    allowedRole: null,
+    serviceIds: [{ _id: 'spa' }],
+    createdAt: '2026-11-10',
+  };
+  const secondMatch = {
+    ...mapped,
+    _id: 'mapped-later',
+    serviceIds: ['spa'],
+    createdAt: '2026-11-16',
+  };
+  const active = [groomerDefault, secondMatch, groomer, vet, mapped];
+  const service = { _id: 'spa', defaultRoomId: groomer._id };
   const target = { role: 'Groomer' };
+  assert.deepEqual(suggestSubtaskRoom(target, service, active), {
+    room: mapped,
+    needsRoom: false,
+  });
   assert.equal(
-    suggestSubtaskRoom(target, { defaultRoomId: 'default' }, active).room,
-    groomerDefault
+    suggestSubtaskRoom(target, service, [secondMatch, groomer]).room,
+    secondMatch
   );
   assert.equal(
-    suggestSubtaskRoom(target, { defaultRoomId: 'inactive' }, active).room,
+    suggestSubtaskRoom(target, service, [groomerDefault, groomer]).room,
     groomer
   );
+  assert.equal(
+    suggestSubtaskRoom(target, { ...service, defaultRoomId: 'inactive' }, [
+      groomerDefault,
+      groomer,
+      vet,
+    ]).room,
+    groomerDefault
+  );
   assert.deepEqual(suggestSubtaskRoom(target, undefined, active), {
-    room: groomer,
-    roomType: 'Grooming',
+    room: groomerDefault,
     needsRoom: true,
   });
+  assert.equal(
+    suggestSubtaskRoom(target, undefined, [mapped, groomer, vet]).room,
+    groomer
+  );
   assert.equal(suggestSubtaskRoom(target, undefined, [vet]).room, undefined);
 });
 

@@ -11,15 +11,13 @@ type StaffRef = Ref<{
 
 export type SubtaskRoom = Pick<
   Room,
-  '_id' | 'code' | 'name' | 'roomType' | 'allowedRole'
-> & {
-  createdAt?: string;
-};
+  '_id' | 'code' | 'name' | 'allowedRole' | 'createdAt' | 'serviceIds'
+>;
 
 export interface SubtaskRequest {
   _id: string;
   code?: string;
-  roomId?: Ref<Omit<SubtaskRoom, '_id'>>;
+  roomId?: Ref<Pick<SubtaskRoom, 'code' | 'name' | 'allowedRole'>>;
   appointmentServiceId: Ref<{
     orderId: Ref<{
       code?: string;
@@ -48,7 +46,7 @@ export interface CreateSubtask {
   roomId?: string;
   taskType: string;
   instructions?: string;
-  /** Dịch vụ trong danh mục để tính phí và xác định phòng mặc định. */
+  /** Dịch vụ trong danh mục để tính phí và định tuyến phiếu. */
   serviceId?: string;
 }
 

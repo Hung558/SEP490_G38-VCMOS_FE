@@ -74,7 +74,12 @@ const ServiceFormModal = ({
   }, [open]);
 
   const roomOptions = rooms
-    .filter(room => room.allowedRole === role && room.status === 'Active')
+    .filter(
+      room =>
+        role &&
+        (!room.allowedRole || room.allowedRole === role) &&
+        room.status === 'Active'
+    )
     .map(room => ({
       value: room._id,
       label: displayRoomName(room.name) + ' · ' + room.code,
@@ -102,7 +107,8 @@ const ServiceFormModal = ({
       values.defaultRoomId &&
       (roomChanged || roleChanged) &&
       (!selected ||
-        selected.allowedRole !== values.requiredRole ||
+        (selected.allowedRole &&
+          selected.allowedRole !== values.requiredRole) ||
         selected.status !== 'Active')
     ) {
       form.setFields([
@@ -247,7 +253,7 @@ const ServiceFormModal = ({
             extra={
               roomFailed
                 ? 'Không tải được danh sách phòng. Đóng và mở lại biểu mẫu để thử lại.'
-                : 'Dùng khi bác sĩ chỉ định dịch vụ phụ cho phòng chuyên dụng.'
+                : 'Phòng đang hoạt động có gán dịch vụ được ưu tiên khi bác sĩ tạo phiếu chỉ định. Phòng mặc định dùng khi chưa có phòng như vậy.'
             }
             getValueFromEvent={value => value ?? null}
           >
