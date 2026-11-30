@@ -540,8 +540,8 @@ export const extractApiError = (
 };
 
 /**
- * 29/11: the BE allows one booking per pet per day (a Cancelled one does not
- * count) and its 409 names neither the pet nor the booking. After "Đặt thêm lịch
+ * 30/11: the BE allows another booking once the old one is Done or Cancelled
+ * (only active orders block the day) and its 409 names neither the pet nor the booking. After "Đặt thêm lịch
  * khác" the form may be on another pet than the owner thinks, so say both.
  */
 export const isSameDayBookingConflict = (
@@ -567,7 +567,9 @@ export const findSameDayBooking = <
           ? String((ref as { _id?: unknown })._id)
           : undefined;
     return (
-      id === petId && order.date === date && order.derivedStatus !== 'Cancelled'
+      id === petId &&
+      order.date === date &&
+      !['Cancelled', 'Done'].includes(order.derivedStatus || '')
     );
   });
 
