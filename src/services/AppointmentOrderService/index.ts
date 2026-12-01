@@ -42,7 +42,7 @@ const createOnlineBooking = (
 };
 
 /**
- * Lấy danh sách lịch hẹn online của chủ nuôi đang đăng nhập
+ * Lấy lịch hẹn đặt trực tuyến và tại quầy của chủ nuôi đang đăng nhập
  * GET /api/appointment-orders/me
  */
 const listMyOnlineBookings = (
@@ -57,7 +57,7 @@ const listMyOnlineBookings = (
 };
 
 /**
- * Lấy thông tin chi tiết một lịch hẹn online của chủ nuôi
+ * Lấy chi tiết lịch hẹn đặt trực tuyến hoặc tại quầy của chủ nuôi
  * GET /api/appointment-orders/me/:id
  */
 const getMyOnlineBookingById = (

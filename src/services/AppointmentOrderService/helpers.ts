@@ -561,7 +561,7 @@ export const isSameDayBookingConflict = (
 ): boolean =>
   statusCode === 409 && (message || '').includes('đã có lịch hẹn trong ngày');
 
-/** The owner's booking that blocks this pet on this day (online list only) */
+/** The owner's appointment that blocks this pet on this day */
 export const findSameDayBooking = <
   T extends { petId?: unknown; date?: string; derivedStatus?: string },
 >(
