@@ -8,7 +8,7 @@ export type StaffAccountStatus = 'Active' | 'Inactive' | 'Locked';
 /** Ca làm việc của lịch báo bận (BE f19060f) */
 export type StaffShift = 'MORNING' | 'AFTERNOON' | 'EVENING';
 
-export interface VetWorkload {
+export interface StaffWorkload {
   inProgressCount: number;
   waitingCount: number;
   totalActiveCount: number;
@@ -23,7 +23,7 @@ export interface StaffMember {
   role: ClinicalStaffRole;
   status: StaffAccountStatus;
   specialty?: string | null;
-  workload?: VetWorkload;
+  workload?: StaffWorkload;
 }
 
 export interface ListStaffParams {
@@ -54,7 +54,7 @@ export interface ListStaffResponse {
   };
 }
 
-export interface VetQueueItem {
+export interface StaffQueueItem {
   appointmentServiceId: string;
   orderCode: string | null;
   pet: { name: string } | null;
@@ -64,11 +64,11 @@ export interface VetQueueItem {
   waitingMinutes: number;
 }
 
-export interface VetQueueResponse {
+export interface StaffQueueResponse {
   message: string;
   data: {
     staff: StaffMember;
-    workload: VetWorkload;
-    items: VetQueueItem[];
+    workload: StaffWorkload;
+    items: StaffQueueItem[];
   };
 }

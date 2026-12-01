@@ -6,26 +6,36 @@ import {
   Empty,
   Input,
   Modal,
-  Select,
   Spin,
   Tag,
   Typography,
 } from 'antd';
 import type { InputRef, SelectProps } from 'antd';
 import styled from 'styled-components';
-import StaffService, { formatStaffOption } from '@/services/StaffService';
-import type { StaffMember, VetQueueItem, VetWorkload } from '@/types';
+import StaffService from '@/services/StaffService';
+import type {
+  ClinicalStaffRole,
+  StaffMember,
+  StaffQueueItem,
+  StaffWorkload,
+} from '@/types';
 
 const { Text } = Typography;
 
-const workloadLabels = {
+const activeServiceLabel = (role: ClinicalStaffRole) =>
+  role === 'Groomer' ? 'Đang phục vụ' : 'Đang khám';
+
+const queueStaffName = (staff: StaffMember) =>
+  staff.role === 'Veterinarian' ? `BS. ${staff.fullName}` : staff.fullName;
+
+const workloadLabels: Record<
+  StaffWorkload['workloadStatus'],
+  { label?: string; color: string }
+> = {
   Free: { label: 'Đang rảnh', color: 'green' },
-  InExam: { label: 'Đang khám', color: 'gold' },
+  InExam: { color: 'gold' },
   Busy: { label: 'Đông khách', color: 'red' },
-} satisfies Record<
-  VetWorkload['workloadStatus'],
-  { label: string; color: string }
->;
+};
 
 const PickerTrigger = styled(Button)`
   width: 100%;
@@ -83,14 +93,15 @@ const Rows = styled.ul`
   }
 `;
 
-const VetQueue = ({ staffId }: { staffId: string }) => {
-  const [items, setItems] = useState<VetQueueItem[]>();
+const StaffQueue = ({ staff }: { staff: StaffMember }) => {
+  const staffId = staff._id;
+  const [items, setItems] = useState<StaffQueueItem[]>();
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
-    StaffService.getVetQueue(staffId, { signal })
+    StaffService.getStaffQueue(staffId, { signal })
       .then(({ data }) => {
         if (!signal.aborted) setItems(data.items);
       })
@@ -105,7 +116,7 @@ const VetQueue = ({ staffId }: { staffId: string }) => {
       <Alert
         type="error"
         showIcon
-        message="Không tải được hàng đợi của bác sĩ. Vui lòng thử lại."
+        message="Không tải được hàng đợi. Vui lòng thử lại."
       />
     );
   }
@@ -129,7 +140,9 @@ const VetQueue = ({ staffId }: { staffId: string }) => {
       {items.map(item => (
         <li key={item.appointmentServiceId} className="queue-item">
           <Tag color={item.status === 'InProgress' ? 'gold' : 'blue'}>
-            {item.status === 'InProgress' ? 'Đang khám' : 'Đang chờ'}
+            {item.status === 'InProgress'
+              ? activeServiceLabel(staff.role)
+              : 'Đang chờ'}
           </Tag>
           {item.isEmergency && <Tag color="red">Cấp cứu</Tag>}
           <div>
@@ -168,12 +181,13 @@ type ReceptionStaffPickerProps = Pick<
   'aria-invalid'?: boolean;
 };
 
-const RankedVetPicker = ({
+const ReceptionStaffPicker = ({
   staff,
   value,
   onChange,
   placeholder,
   allowClear,
+  notFoundContent,
   ...triggerProps
 }: ReceptionStaffPickerProps) => {
   const [open, setOpen] = useState(false);
@@ -214,7 +228,9 @@ const RankedVetPicker = ({
         <DownOutlined aria-hidden style={{ fontSize: 11 }} />
       </PickerTrigger>
       <Modal
-        title={queueStaff ? `Hàng đợi của BS. ${queueStaff.fullName}` : label}
+        title={
+          queueStaff ? `Hàng đợi của ${queueStaffName(queueStaff)}` : label
+        }
         open={open}
         onCancel={() => setOpen(false)}
         closable={{ 'aria-label': 'Đóng' }}
@@ -237,7 +253,7 @@ const RankedVetPicker = ({
             >
               Quay lại danh sách
             </Button>
-            {open && <VetQueue key={queueStaff._id} staffId={queueStaff._id} />}
+            {open && <StaffQueue key={queueStaff._id} staff={queueStaff} />}
           </>
         ) : (
           <>
@@ -258,7 +274,11 @@ const RankedVetPicker = ({
             {matches.length === 0 ? (
               <Empty
                 image={Empty.PRESENTED_IMAGE_SIMPLE}
-                description="Không tìm thấy nhân sự phù hợp"
+                description={
+                  staff.length === 0
+                    ? (notFoundContent ?? 'Không tìm thấy nhân sự phù hợp')
+                    : 'Không tìm thấy nhân sự phù hợp'
+                }
               />
             ) : (
               <Rows>
@@ -277,33 +297,31 @@ const RankedVetPicker = ({
                         <span className="staff-name">
                           <Text strong>{person.fullName}</Text>
                           {status && (
-                            <Tag color={status.color}>{status.label}</Tag>
+                            <Tag color={status.color}>
+                              {status.label ?? activeServiceLabel(person.role)}
+                            </Tag>
                           )}
                           {person._id === value && (
                             <Tag color="blue">Đã chọn</Tag>
                           )}
                         </span>
-                        {person.role === 'Veterinarian' && (
-                          <Text type="secondary">
-                            {workload
-                              ? workload.workloadStatus === 'Free'
-                                ? 'Sẵn sàng tiếp nhận ngay'
-                                : `${workload.inProgressCount} đang khám · ${workload.waitingCount} đang chờ · Ước tính chờ: ~${workload.estimatedWaitMinutes} phút`
-                              : 'Chưa có thông tin hàng đợi'}
-                          </Text>
-                        )}
+                        <Text type="secondary">
+                          {workload
+                            ? workload.workloadStatus === 'Free'
+                              ? 'Sẵn sàng tiếp nhận ngay'
+                              : `${workload.inProgressCount} ${activeServiceLabel(person.role).toLocaleLowerCase('vi')} · ${workload.waitingCount} đang chờ · Ước tính chờ: ~${workload.estimatedWaitMinutes} phút`
+                            : 'Chưa có thông tin hàng đợi'}
+                        </Text>
                       </Button>
-                      {person.role === 'Veterinarian' && (
-                        <Button
-                          type="link"
-                          size="small"
-                          className="queue-link"
-                          aria-label={`Xem hàng đợi của BS. ${person.fullName}`}
-                          onClick={() => setQueueStaff(person)}
-                        >
-                          Xem hàng đợi
-                        </Button>
-                      )}
+                      <Button
+                        type="link"
+                        size="small"
+                        className="queue-link"
+                        aria-label={`Xem hàng đợi của ${queueStaffName(person)}`}
+                        onClick={() => setQueueStaff(person)}
+                      >
+                        Xem hàng đợi
+                      </Button>
                     </li>
                   );
                 })}
@@ -315,23 +333,5 @@ const RankedVetPicker = ({
     </>
   );
 };
-
-const ReceptionStaffPicker = ({
-  staff,
-  ...props
-}: ReceptionStaffPickerProps) =>
-  staff.some(person => person.role === 'Veterinarian') ? (
-    <RankedVetPicker staff={staff} {...props} />
-  ) : (
-    <Select
-      {...props}
-      showSearch
-      optionFilterProp="label"
-      options={staff.map(person => ({
-        value: person._id,
-        label: formatStaffOption(person),
-      }))}
-    />
-  );
 
 export default ReceptionStaffPicker;
