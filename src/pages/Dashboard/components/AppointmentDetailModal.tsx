@@ -9,7 +9,6 @@ import {
   Alert,
   Typography,
   Empty,
-  Steps,
   Tooltip,
 } from 'antd';
 import {
@@ -26,19 +25,17 @@ import {
 import dayjs from 'dayjs';
 import { toast } from 'sonner';
 import MedicalRecordModal from '@/components/medical/MedicalRecordModal';
+import AppointmentProgress from '@/components/appointment/AppointmentProgress';
 import CancelReasonModal from '@/components/appointment/CancelReasonModal';
 import { isMedicalServiceCategory } from '@/services/MedicalRecordService';
 
 import AppointmentOrderService, {
-  getAppointmentStatusLabel,
   getOrderStatusText,
   OVERDUE_DESCRIPTION,
   getAppointmentStatusColor,
   extractApiError,
   canOwnerCancelAppointment,
   OWNER_CANCEL_DEADLINE_MESSAGE,
-  APPOINTMENT_PROGRESS_STEPS,
-  getAppointmentProgress,
   getOwnerCancelState,
 } from '@/services/AppointmentOrderService';
 import AppointmentServiceService, {
@@ -427,25 +424,7 @@ const AppointmentDetailModal: React.FC<AppointmentDetailModalProps> = ({
               </div>
             </div>
 
-            {(() => {
-              const progress = getAppointmentProgress(appointment);
-              return (
-                <Steps
-                  size="small"
-                  aria-label="Tiến trình lịch hẹn"
-                  current={progress.current}
-                  status={progress.status}
-                  style={{ margin: '16px 0' }}
-                  items={APPOINTMENT_PROGRESS_STEPS.map((step, index) => ({
-                    title:
-                      index === progress.current &&
-                      (progress.status === 'error' || step === 'InProgress')
-                        ? getOrderStatusText(appointment)
-                        : getAppointmentStatusLabel(step),
-                  }))}
-                />
-              );
-            })()}
+            <AppointmentProgress appointment={appointment} />
 
             {/* Nghiệp vụ 8.2, 4.6: Wait Owner → the owner comes, the
                 receptionist bills, the owner pays at the desk → Done */}
