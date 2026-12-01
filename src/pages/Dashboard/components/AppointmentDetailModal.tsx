@@ -341,7 +341,7 @@ const AppointmentDetailModal: React.FC<AppointmentDetailModalProps> = ({
       title={
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <CalendarOutlined style={{ color: '#0d9488' }} />
-          <span>Chi Tiết Lịch Hẹn Khám Trực Tuyến</span>
+          <span>Chi tiết lịch khám</span>
         </div>
       }
       footer={[
@@ -878,7 +878,7 @@ const AppointmentDetailModal: React.FC<AppointmentDetailModalProps> = ({
       {appointment && (
         <CancelReasonModal
           open={isCancelApptOpen}
-          title="Hủy lịch hẹn trực tuyến"
+          title="Hủy lịch hẹn"
           warningText="Bạn đang thực hiện hủy toàn bộ lịch hẹn này. Mọi dịch vụ chưa thực hiện thuộc lịch hẹn cũng sẽ bị hủy."
           targetDescription={
             <div>

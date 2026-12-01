@@ -1033,13 +1033,13 @@ const DashboardPage: React.FC = () => {
         />
       </div>
 
-      {/* Online Appointments Table */}
+      {/* Appointments table: online and walk-in */}
       {activeTab === 'appointments' && (
         <>
           <SectionCard
             title={
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <span>Danh Sách Lịch Hẹn Khám Trực Tuyến</span>
+                <span>Danh sách lịch khám</span>
                 <Tag color={appointmentsTotal > 0 ? 'cyan' : 'default'}>
                   {appointmentsTotal} lượt hẹn
                   {appointmentScope === 'today' ? ' hôm nay' : ''}
@@ -1199,7 +1199,7 @@ const DashboardPage: React.FC = () => {
                         ? 'Không tìm thấy lịch hẹn phù hợp với bộ lọc'
                         : emptyToday
                           ? 'Hôm nay chưa có lịch hẹn nào'
-                          : 'Chưa có lịch hẹn khám trực tuyến nào'}
+                          : 'Chưa có lịch khám nào'}
                     </div>
                     {/* Booking stays in the card header: no second button here */}
                     {emptyToday && (
@@ -1409,7 +1409,7 @@ const DashboardPage: React.FC = () => {
         onConfirm={handleDeletePet}
       />
 
-      {/* Online Appointment Detail Modal */}
+      {/* Appointment detail modal */}
       <AppointmentDetailModal
         open={isAppointmentDetailOpen}
         appointmentId={selectedAppointmentId}
@@ -1434,7 +1434,7 @@ const DashboardPage: React.FC = () => {
       {appointmentToCancel && (
         <CancelReasonModal
           open={isCancelModalOpen}
-          title="Hủy lịch hẹn trực tuyến"
+          title="Hủy lịch hẹn"
           warningText="Bạn đang thực hiện hủy toàn bộ lịch hẹn này. Mọi dịch vụ chưa thực hiện thuộc lịch hẹn cũng sẽ bị hủy."
           targetDescription={
             <div>
