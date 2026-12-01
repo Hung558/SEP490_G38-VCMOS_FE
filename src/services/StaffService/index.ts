@@ -5,13 +5,13 @@ import type {
   ListStaffParams,
   ListStaffResponse,
   StaffMember,
-  VetQueueResponse,
+  StaffQueueResponse,
 } from '@/types';
 
-const getVetQueue = (
+const getStaffQueue = (
   staffId: string,
   options?: { signal?: AbortSignal }
-): Promise<VetQueueResponse> =>
+): Promise<StaffQueueResponse> =>
   api.get(apiStaffQueue(staffId), { signal: options?.signal });
 
 /**
@@ -77,7 +77,7 @@ const StaffService = {
   listStaff,
   listStaffForDate,
   listAvailableStaff,
-  getVetQueue,
+  getStaffQueue,
 };
 
 export * from './urls';
