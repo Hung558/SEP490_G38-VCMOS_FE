@@ -1039,7 +1039,7 @@ const DashboardPage: React.FC = () => {
           <SectionCard
             title={
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <span>Danh sách lịch khám</span>
+                <span>Danh sách lịch hẹn</span>
                 <Tag color={appointmentsTotal > 0 ? 'cyan' : 'default'}>
                   {appointmentsTotal} lượt hẹn
                   {appointmentScope === 'today' ? ' hôm nay' : ''}

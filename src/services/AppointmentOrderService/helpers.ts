@@ -237,6 +237,13 @@ export const APPOINTMENT_PROGRESS_STEPS: readonly AppointmentStatus[] = [
   'Done',
 ];
 
+const WALK_IN_PROGRESS_STEPS = APPOINTMENT_PROGRESS_STEPS.slice(1);
+
+export const getAppointmentProgressSteps = (
+  isOnline?: boolean
+): readonly AppointmentStatus[] =>
+  isOnline === false ? WALK_IN_PROGRESS_STEPS : APPOINTMENT_PROGRESS_STEPS;
+
 /**
  * Where an order stands on the stepper. A cancelled order stops where it was
  * cancelled (after check-in only if it was checked in); an overdue one never arrived.
@@ -244,15 +251,17 @@ export const APPOINTMENT_PROGRESS_STEPS: readonly AppointmentStatus[] = [
 export const getAppointmentProgress = (order: {
   derivedStatus: AppointmentStatus;
   checkedInAt?: string | null;
+  isOnline?: boolean;
 }): { current: number; status: 'process' | 'finish' | 'error' } => {
+  const steps = getAppointmentProgressSteps(order.isOnline);
   if (order.derivedStatus === 'Cancelled') {
-    return { current: order.checkedInAt ? 1 : 0, status: 'error' };
+    return {
+      current: order.checkedInAt ? steps.indexOf('CheckedIn') : 0,
+      status: 'error',
+    };
   }
   if (order.derivedStatus === 'Overdue') return { current: 0, status: 'error' };
-  const current = Math.max(
-    0,
-    APPOINTMENT_PROGRESS_STEPS.indexOf(order.derivedStatus)
-  );
+  const current = Math.max(0, steps.indexOf(order.derivedStatus));
   return {
     current,
     status: order.derivedStatus === 'Done' ? 'finish' : 'process',

@@ -2,6 +2,7 @@ import { Button, Descriptions, Modal, Space, Tag, Typography } from 'antd';
 import { CalendarOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import type { StaffAppointment } from '@/types';
+import AppointmentProgress from '@/components/appointment/AppointmentProgress';
 import {
   getAppointmentOwnerName,
   getAppointmentOwnerPhone,
@@ -63,6 +64,7 @@ const AppointmentDetailModal = ({
       destroyOnHidden
       width={760}
     >
+      <AppointmentProgress appointment={appointment} />
       <Descriptions bordered column={2} size="small" style={{ marginTop: 16 }}>
         <Descriptions.Item label="Mã lịch hẹn">
           <Text strong>{appointment.code}</Text>

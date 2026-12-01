@@ -96,7 +96,7 @@ test('dashboard section headings have no decorative emoji', () => {
     new URL('../src/pages/Dashboard/index.tsx', import.meta.url),
     'utf8'
   );
-  assert.ok(source.includes('<span>Danh sách lịch khám</span>'));
+  assert.ok(source.includes('<span>Danh sách lịch hẹn</span>'));
   assert.ok(source.includes('<span>Hồ Sơ Thú Cưng Của Tôi</span>'));
 });
 

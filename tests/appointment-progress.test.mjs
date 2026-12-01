@@ -2,15 +2,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   getAppointmentProgress,
+  getAppointmentProgressSteps,
   getOwnerCancelState,
 } from '../src/services/AppointmentOrderService/helpers.ts';
 import { countOpenSubtasks } from '../src/services/SubtaskRequestService/helpers.ts';
 
 test('SCR-13 stepper follows Booked → Checked In → In Progress → Wait Owner → Done', () => {
-  assert.deepEqual(getAppointmentProgress({ derivedStatus: 'Booked' }), {
-    current: 0,
-    status: 'process',
-  });
+  assert.equal(getAppointmentProgressSteps(true).length, 5);
+  assert.deepEqual(
+    getAppointmentProgress({ derivedStatus: 'Booked', isOnline: true }),
+    { current: 0, status: 'process' }
+  );
   assert.deepEqual(getAppointmentProgress({ derivedStatus: 'CheckedIn' }), {
     current: 1,
     status: 'process',
@@ -27,6 +29,25 @@ test('SCR-13 stepper follows Booked → Checked In → In Progress → Wait Owne
     current: 4,
     status: 'finish',
   });
+});
+
+test('walk-in appointments start at check-in and finish at the fourth step', () => {
+  const steps = getAppointmentProgressSteps(false);
+  assert.deepEqual(steps, ['CheckedIn', 'InProgress', 'WaitOwner', 'Done']);
+  steps.forEach((derivedStatus, current) => {
+    assert.deepEqual(getAppointmentProgress({ derivedStatus, isOnline: false }), {
+      current,
+      status: derivedStatus === 'Done' ? 'finish' : 'process',
+    });
+  });
+  assert.deepEqual(
+    getAppointmentProgress({
+      derivedStatus: 'Cancelled',
+      isOnline: false,
+      checkedInAt: '2026-11-14T02:00:00Z',
+    }),
+    { current: 0, status: 'error' }
+  );
 });
 
 test('cancelled orders stop where they were; overdue orders never arrived', () => {
