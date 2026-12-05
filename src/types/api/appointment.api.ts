@@ -95,6 +95,7 @@ export interface OnlineBookingDetailResponse {
 export interface PopulatedPetRef {
   _id: string;
   name: string;
+  code?: string | null;
   weight?: number | null;
 }
 
