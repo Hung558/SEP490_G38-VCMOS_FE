@@ -143,12 +143,10 @@ const CreateInvoicePanel = ({
         setSubtasks(billable);
         const products = collectPrescribedProducts(found);
         setPrescribed(products);
-        setRxQuantities(
-          Object.fromEntries(products.map(p => [p.productId, 1]))
-        );
+        setRxQuantities({});
         const warnings = [
           records.some(isLoadFailure) &&
-            'Không tải được một phần đơn thuốc. Hệ thống vẫn tính thuốc đã kê, số lượng mặc định là 1.',
+            'Không tải được một phần đơn thuốc. Hóa đơn chỉ tính thuốc đã được nhập số lượng lớn hơn 0.',
           subtaskLists.some(isLoadFailure) &&
             'Không tải được một phần chỉ định đã làm. Hệ thống vẫn tự tính các chỉ định đã hoàn thành có trong danh mục dịch vụ.',
         ].filter(Boolean);
@@ -156,7 +154,7 @@ const CreateInvoicePanel = ({
       } catch (err) {
         if (axios.isCancel(err) || signal.aborted) return;
         setLoadWarning(
-          `${readInvoiceError(err, 'Không tải được dịch vụ của lịch hẹn').message}. Bạn vẫn lập được hóa đơn, hệ thống tự gom dịch vụ và thuốc.`
+          `${readInvoiceError(err, 'Không tải được dịch vụ của lịch hẹn').message}. Bạn vẫn lập được hóa đơn cho các dịch vụ đã hoàn thành. Thuốc chưa nhập số lượng sẽ không được tính.`
         );
       } finally {
         if (!signal.aborted) setLoading(false);
@@ -179,7 +177,7 @@ const CreateInvoicePanel = ({
           orderId,
           prescriptionQuantities: prescribed.map(p => ({
             productId: p.productId,
-            quantity: rxQuantities[p.productId] || 1,
+            quantity: rxQuantities[p.productId] ?? 0,
           })),
           retailItems: retail,
         })
@@ -274,7 +272,7 @@ const CreateInvoicePanel = ({
             renderItem={product => (
               <PrescriptionInvoiceRow
                 product={product}
-                quantity={rxQuantities[product.productId]}
+                quantity={rxQuantities[product.productId] ?? 0}
                 onQuantityChange={quantity =>
                   setRxQuantities(current => ({
                     ...current,

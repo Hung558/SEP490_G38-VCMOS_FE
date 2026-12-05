@@ -41,12 +41,12 @@ const PrescriptionInvoiceRow = ({
       <Space>
         <Typography.Text type="secondary">Số lượng</Typography.Text>
         <InputNumber
-          min={1}
+          min={0}
           max={PRESCRIPTION_QUANTITY_MAX}
           precision={0}
           value={quantity}
           aria-label={`Số lượng ${product.name}`}
-          onChange={value => onQuantityChange(value || 1)}
+          onChange={value => onQuantityChange(value ?? 0)}
           style={{ width: 90 }}
         />
       </Space>

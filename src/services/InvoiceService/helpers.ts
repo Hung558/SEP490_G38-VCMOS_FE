@@ -527,6 +527,7 @@ export const buildCreateInvoicePayload = (input: {
   retailItems?: readonly InvoiceProductLine[];
 }): CreateInvoicePayload => {
   const payload: CreateInvoicePayload = { orderId: input.orderId.trim() };
+  // The API defaults omitted prescription quantities to 0.
   const rx = cleanLines(
     input.prescriptionQuantities,
     PRESCRIPTION_QUANTITY_MAX
