@@ -235,6 +235,30 @@ test('H3: the create body merges lines and drops empty arrays', () => {
   );
 });
 
+test('zero prescription quantities are omitted and only dispensed items are billed', () => {
+  const skipped = { productId: 'm1', quantity: 0 };
+  assert.deepEqual(
+    buildCreateInvoicePayload({
+      orderId: 'ord1',
+      prescriptionQuantities: [skipped],
+    }),
+    { orderId: 'ord1' }
+  );
+  const dispensed = { productId: 'm2', quantity: 3 };
+  assert.deepEqual(
+    buildCreateInvoicePayload({
+      orderId: 'ord1',
+      prescriptionQuantities: [skipped, dispensed],
+      retailItems: [{ productId: 'r1', quantity: 1 }],
+    }),
+    {
+      orderId: 'ord1',
+      prescriptionQuantities: [dispensed],
+      retailItems: [{ productId: 'r1', quantity: 1 }],
+    }
+  );
+});
+
 test('K3/K4: list query drops empties, uppercases the code, caps the limit', () => {
   assert.deepEqual(
     buildInvoiceListQuery({
