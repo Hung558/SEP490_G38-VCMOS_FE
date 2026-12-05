@@ -10,6 +10,7 @@ import {
 import dayjs from 'dayjs';
 import { PageHeader, PageWrapper } from './components/styles';
 import { useAppointmentReception } from './components/useAppointmentReception';
+import { useAppointmentPetCodes } from './components/useAppointmentPetCodes';
 import AppointmentFilters from './components/AppointmentFilters';
 import AppointmentTable from './components/AppointmentTable';
 import AppointmentDetailModal from './components/AppointmentDetailModal';
@@ -30,6 +31,11 @@ const { Text } = Typography;
 
 const AppointmentReceptionPage = () => {
   const state = useAppointmentReception();
+  const petCodes = useAppointmentPetCodes(
+    state.appointments,
+    state.selectedAppointment,
+    state.activeTab === 'appointments'
+  );
   // 29/11: "Đang nội trú" from the pets' inpatient records (timeline)
   const admittedOrderIds = useActiveInpatientOrders(state.appointments);
   const navigate = useNavigate();
@@ -107,6 +113,7 @@ const AppointmentReceptionPage = () => {
         admittedOrderIds={admittedOrderIds}
         activeCageByOrderId={state.activeCageByOrderId}
         appointments={state.appointments}
+        petCodes={petCodes}
         total={state.total}
         page={state.page}
         limit={state.limit}
@@ -205,6 +212,7 @@ const AppointmentReceptionPage = () => {
         <AppointmentDetailModal
           open={state.detailOpen}
           appointment={state.selectedAppointment}
+          petCodes={petCodes}
           canAssignStaff={state.isReceptionist}
           onClose={state.closeDetail}
           onUpdated={state.refreshAppointmentList}

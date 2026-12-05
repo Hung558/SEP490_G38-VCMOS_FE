@@ -15,7 +15,6 @@ import type { CageAssignment, StaffAppointment } from '@/types';
 import {
   getAppointmentOwnerName,
   getAppointmentOwnerPhone,
-  getAppointmentPetName,
   getAppointmentStatusColor,
   OVERDUE_DESCRIPTION,
   getOrderStatusText,
@@ -29,6 +28,7 @@ import {
   INPATIENT_STAY_HINT,
 } from './receptionToday';
 import { INPATIENT_STAY_LABEL } from '@/services/PetTimelineService';
+import AppointmentPetIdentity from './AppointmentPetIdentity';
 
 const { Text } = Typography;
 
@@ -41,6 +41,7 @@ const CAGE_ASSIGNABLE_STATUSES = new Set([
 
 interface AppointmentTableProps {
   appointments: StaffAppointment[];
+  petCodes: ReadonlyMap<string, string>;
   activeCageByOrderId: ReadonlyMap<string, CageAssignment>;
   total: number;
   page: number;
@@ -63,6 +64,7 @@ interface AppointmentTableProps {
 
 const AppointmentTable = ({
   appointments,
+  petCodes,
   activeCageByOrderId,
   total,
   page,
@@ -125,7 +127,7 @@ const AppointmentTable = ({
       key: 'pet',
       width: 120,
       render: (_, record) => (
-        <Text strong>{getAppointmentPetName(record.petId)}</Text>
+        <AppointmentPetIdentity pet={record.petId} codes={petCodes} />
       ),
     },
     {

@@ -6,12 +6,12 @@ import AppointmentProgress from '@/components/appointment/AppointmentProgress';
 import {
   getAppointmentOwnerName,
   getAppointmentOwnerPhone,
-  getAppointmentPetName,
   getAppointmentStatusColor,
   OVERDUE_DESCRIPTION,
   getOrderStatusText,
 } from '@/services/AppointmentOrderService';
 import AppointmentServicesPanel from './AppointmentServicesPanel';
+import AppointmentPetIdentity from './AppointmentPetIdentity';
 import { INPATIENT_STAY_LABEL } from '@/services/PetTimelineService';
 
 const { Text } = Typography;
@@ -19,6 +19,7 @@ const { Text } = Typography;
 interface AppointmentDetailModalProps {
   open: boolean;
   appointment: StaffAppointment | null;
+  petCodes: ReadonlyMap<string, string>;
   /** Lễ tân được phân công nhân sự cho dịch vụ; Admin chỉ xem */
   canAssignStaff: boolean;
   onClose: () => void;
@@ -34,6 +35,7 @@ interface AppointmentDetailModalProps {
 const AppointmentDetailModal = ({
   open,
   appointment,
+  petCodes,
   canAssignStaff,
   onClose,
   onUpdated,
@@ -126,7 +128,7 @@ const AppointmentDetailModal = ({
         </Descriptions.Item>
 
         <Descriptions.Item label="Thú cưng">
-          <Text strong>{getAppointmentPetName(appointment.petId)}</Text>
+          <AppointmentPetIdentity pet={appointment.petId} codes={petCodes} />
         </Descriptions.Item>
 
         <Descriptions.Item label="Chủ nuôi">
