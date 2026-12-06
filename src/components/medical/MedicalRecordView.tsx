@@ -1,10 +1,11 @@
-import { Space, Tag, Typography } from 'antd';
+import { Image, Space, Tag, Typography } from 'antd';
 import dayjs from 'dayjs';
 import styled from 'styled-components';
 import type { MedicalRecord } from '@/types';
 import {
   SOAP_FIELDS,
   formatPrescription,
+  getMedicalRecordImageUrls,
   getMedicalRecordStatus,
   getRecordDoctorName,
   getRecordOrderCode,
@@ -13,6 +14,37 @@ import {
 } from '@/services/MedicalRecordService';
 
 const { Text } = Typography;
+
+const ImageStrip = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+
+  .ant-image-img {
+    object-fit: cover;
+    border-radius: 6px;
+    border: 1px solid #cbd5e1;
+  }
+`;
+
+/** Ảnh khám lâm sàng đã lưu: ảnh nhỏ, bấm để phóng to và lướt qua cả bộ */
+export const MedicalRecordImages = ({ urls }: { urls: readonly string[] }) =>
+  urls.length > 0 ? (
+    <Image.PreviewGroup>
+      <ImageStrip>
+        {urls.map((url, index) => (
+          <Image
+            key={url}
+            src={url}
+            width={96}
+            height={72}
+            alt={`Ảnh khám lâm sàng ${index + 1}`}
+          />
+        ))}
+      </ImageStrip>
+    </Image.PreviewGroup>
+  ) : null;
 
 const RecordBox = styled.div`
   .record-head {
@@ -74,7 +106,7 @@ interface MedicalRecordViewProps {
   highlight?: string;
 }
 
-/** Bệnh án SOAP chỉ đọc: S-O-A-P, ghi chú và đơn thuốc */
+/** Bệnh án SOAP chỉ đọc: S-O-A-P, ghi chú, ảnh khám và đơn thuốc */
 const MedicalRecordView = ({
   record,
   showHeader = true,
@@ -83,6 +115,7 @@ const MedicalRecordView = ({
   const status = getMedicalRecordStatus(record.status);
   const visitDate = getRecordVisitDate(record);
   const orderCode = getRecordOrderCode(record);
+  const images = getMedicalRecordImageUrls(record);
 
   return (
     <RecordBox>
@@ -120,6 +153,13 @@ const MedicalRecordView = ({
         <div className="record-extra">
           <Text type="secondary">Ghi chú: </Text>
           <span className="soap-text">{record.notes}</span>
+        </div>
+      )}
+
+      {images.length > 0 && (
+        <div className="record-extra">
+          <Text strong>Ảnh khám lâm sàng</Text>
+          <MedicalRecordImages urls={images} />
         </div>
       )}
 

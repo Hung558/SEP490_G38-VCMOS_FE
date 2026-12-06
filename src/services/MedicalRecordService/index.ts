@@ -5,14 +5,20 @@ import {
   apiPetMedicalHistory,
   apiStartConsultation,
 } from './urls';
+import { MEDICAL_IMAGE_UPLOAD_TIMEOUT_MS } from './helpers';
 import type {
   CompleteConsultationResponse,
-  CompleteMedicalRecordPayload,
   MedicalRecord,
+  MedicalRecordRequestBody,
   PetMedicalHistoryResponse,
-  SaveMedicalRecordPayload,
   StartConsultationResponse,
 } from '@/types';
+
+/** New exam photos travel as multipart and need longer than a JSON save */
+const uploadConfig = (body: MedicalRecordRequestBody) =>
+  body instanceof FormData
+    ? { timeout: MEDICAL_IMAGE_UPLOAD_TIMEOUT_MS }
+    : undefined;
 
 /**
  * Bác sĩ bắt đầu khám: Waiting -> InProgress, BE tự nhả chuồng chờ (BR-10) và tạo bản nháp.
@@ -38,25 +44,35 @@ const getByService = (
   });
 
 /**
- * Lưu nháp bệnh án và đơn thuốc (BR-16: chỉ thuốc đang Active); 409 khi đã Finalized
+ * Lưu nháp bệnh án, ảnh khám và đơn thuốc (BR-16: chỉ thuốc đang Active); 409 khi
+ * đã Finalized. Body dựng bằng `buildMedicalRecordRequest` (JSON hoặc multipart)
  * PUT /api/medical-records/service/:appointmentServiceId
  */
 const saveDraft = (
   appointmentServiceId: string,
-  payload: SaveMedicalRecordPayload
+  body: MedicalRecordRequestBody
 ): Promise<MedicalRecord> =>
-  api.put(apiMedicalRecordByService(appointmentServiceId), payload);
+  api.put(
+    apiMedicalRecordByService(appointmentServiceId),
+    body,
+    uploadConfig(body)
+  );
 
 /**
  * Hoàn tất ca khám: cần đủ S-O-A-P (BR-13), dịch vụ sang Done, đơn sang WaitOwner khi
- * mọi dịch vụ đã xong (BR-09). Bệnh án vẫn là Draft tới khi thanh toán (BR-14)
+ * mọi dịch vụ đã xong (BR-09). Bệnh án vẫn là Draft tới khi thanh toán (BR-14).
+ * Ảnh khám gửi kèm như khi lưu nháp
  * POST /api/medical-records/service/:appointmentServiceId/complete
  */
 const completeConsultation = (
   appointmentServiceId: string,
-  payload: CompleteMedicalRecordPayload
+  body: MedicalRecordRequestBody
 ): Promise<CompleteConsultationResponse> =>
-  api.post(apiCompleteConsultation(appointmentServiceId), payload);
+  api.post(
+    apiCompleteConsultation(appointmentServiceId),
+    body,
+    uploadConfig(body)
+  );
 
 /**
  * Tiền sử bệnh của một thú cưng, mới nhất trước (Medical History Drawer - UC-32)
