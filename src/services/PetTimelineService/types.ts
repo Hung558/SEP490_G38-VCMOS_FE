@@ -75,6 +75,8 @@ export interface PetTimelineSoapRecord {
   assessment?: string;
   plan?: string;
   notes?: string;
+  /** Clinical exam photos (BE 20cd0a0); never part of a community share */
+  imageUrls?: string[];
   prescriptions: Array<{
     _id?: string;
     productId: string;

@@ -35,7 +35,9 @@ import MedicalRecordService, {
   SOAP_TEXT_MAX,
   buildCompleteMedicalRecordPayload,
   buildMedicalRecordPayload,
+  buildMedicalRecordRequest,
   findMissingSoapFields,
+  getMedicalRecordImageUrls,
   recordToFormValues,
   toMedicalRecordFieldPath,
   type MedicalRecordFormValues,
@@ -47,6 +49,10 @@ import {
   SectionBlock,
   ServiceRowCard,
 } from '../../AppointmentReception/components/styles';
+import ExamImagesField from './ExamImagesField';
+
+/** BE error keys about the exam photos, shown under the photo picker */
+const IMAGE_ERROR_KEYS = ['images', 'imageUrls'];
 
 const { Text } = Typography;
 
@@ -94,10 +100,39 @@ const SoapForm = ({
     message: string;
     details: string[];
   } | null>(null);
+  // Exam photos: new ones go up and removed ones are deleted only on save
+  const [newImages, setNewImages] = useState<File[]>([]);
+  const [removedImages, setRemovedImages] = useState<string[]>([]);
+  const [imageError, setImageError] = useState<string>();
+  // The picker keeps its own copy of a selection error; a new picker for each
+  // save drops it, so only the answer to this save is shown
+  const [pickerKey, setPickerKey] = useState(0);
 
   const canComplete = serviceStatus === 'InProgress';
   const editable = canComplete || serviceStatus === 'Done';
   const busy = saving || completing;
+
+  const savedImages = record?.imageUrls || [];
+  const keptImageCount = savedImages.filter(
+    url => !removedImages.includes(url)
+  ).length;
+  const shownImages = getMedicalRecordImageUrls(record).filter(
+    url => !removedImages.includes(url)
+  );
+  const imageChanges = {
+    savedUrls: savedImages,
+    removedUrls: removedImages,
+    newFiles: newImages,
+  };
+  const resetImageErrors = () => {
+    setImageError(undefined);
+    setPickerKey(key => key + 1);
+  };
+  const clearImageChanges = () => {
+    setNewImages([]);
+    setRemovedImages([]);
+    setImageError(undefined);
+  };
 
   // Ask before leaving the tab with unsaved notes
   useEffect(() => {
@@ -138,6 +173,10 @@ const SoapForm = ({
     const details: string[] = [];
     const fields: { name: (string | number)[]; errors: string[] }[] = [];
     for (const [key, fieldMessage] of Object.entries(fieldErrors || {})) {
+      if (IMAGE_ERROR_KEYS.includes(key)) {
+        setImageError(fieldMessage);
+        continue;
+      }
       const path = toMedicalRecordFieldPath(key);
       if (path) fields.push({ name: path, errors: [fieldMessage] });
       else details.push(fieldMessage);
@@ -167,12 +206,17 @@ const SoapForm = ({
     }
     setSaving(true);
     setServerError(null);
+    resetImageErrors();
     try {
       const saved = await MedicalRecordService.saveDraft(
         appointmentServiceId,
-        buildMedicalRecordPayload(values)
+        buildMedicalRecordRequest(
+          buildMedicalRecordPayload(values),
+          imageChanges
+        )
       );
       setDirty(false);
+      clearImageChanges();
       toast.success('Đã lưu nháp bệnh án');
       onSaved(saved);
     } catch (err: unknown) {
@@ -213,15 +257,17 @@ const SoapForm = ({
     writing.current = true;
     setCompleting(true);
     setServerError(null);
+    resetImageErrors();
     try {
       const payload = buildCompleteMedicalRecordPayload(
         form.getFieldsValue(true)
       );
       const result = await MedicalRecordService.completeConsultation(
         appointmentServiceId,
-        payload
+        buildMedicalRecordRequest(payload, imageChanges)
       );
       setDirty(false);
+      clearImageChanges();
       setConfirmOpen(false);
       toast.success('Đã hoàn tất ca khám');
       onCompleted(result);
@@ -346,6 +392,28 @@ const SoapForm = ({
               </Form.Item>
             </Col>
           </Row>
+          <ExamImagesField
+            pickerKey={pickerKey}
+            savedUrls={shownImages}
+            keptCount={keptImageCount}
+            newFiles={newImages}
+            disabled={!editable || busy}
+            error={imageError}
+            onRemoveSaved={url => {
+              if (writing.current) return;
+              setRemovedImages(current => [...current, url]);
+              setImageError(undefined);
+              setDirty(true);
+            }}
+            onNewFilesChange={files => {
+              if (writing.current) return;
+              setNewImages(files);
+              setDirty(true);
+            }}
+            onError={error => {
+              if (!writing.current) setImageError(error);
+            }}
+          />
         </SectionBlock>
 
         <SectionBlock>
@@ -580,7 +648,9 @@ const SoapForm = ({
         width={540}
       >
         <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-          <Text>Bệnh án và đơn thuốc sẽ được lưu cùng lúc với bước này.</Text>
+          <Text>
+            Bệnh án, ảnh khám và đơn thuốc sẽ được lưu cùng lúc với bước này.
+          </Text>
           <Text>
             Dịch vụ chuyển sang Hoàn tất. Khi mọi dịch vụ của lịch hẹn đã xong,
             lịch hẹn chuyển sang Chờ chủ đón để lễ tân thu tiền.

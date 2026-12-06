@@ -49,6 +49,11 @@ import PetTimelineService, {
 } from '@/services/PetTimelineService';
 
 import { OVERDUE_DESCRIPTION } from '@/services/AppointmentOrderService';
+import {
+  describeRecordAttachments,
+  getMedicalRecordImageUrls,
+} from '@/services/MedicalRecordService';
+import { MedicalRecordImages } from '@/components/medical/MedicalRecordView';
 import InvoicePdfButton from '@/components/invoice/InvoicePdfButton';
 import { INVOICE_METHOD_LABELS } from '@/services/InvoiceService';
 import { formatInpatientLogTime } from '@/services/InpatientRecordService/helpers';
@@ -151,6 +156,9 @@ const TimelineWrapper = styled.section`
     white-space: pre-wrap;
     overflow-wrap: anywhere;
   }
+  .timeline-soap-images {
+    margin: 10px 0 4px;
+  }
   .timeline-post {
     margin-bottom: 12px;
     border-color: #e2e8f0;
@@ -238,6 +246,7 @@ const SoapRecord = ({ record }: { record: PetTimelineSoapRecord }) => {
     ['Kế hoạch', record.plan],
     ['Ghi chú', record.notes],
   ].filter((field): field is [string, string] => Boolean(field[1]?.trim()));
+  const images = getMedicalRecordImageUrls(record);
   return (
     <Card size="small" title="Bệnh án">
       <div className="timeline-soap">
@@ -248,6 +257,12 @@ const SoapRecord = ({ record }: { record: PetTimelineSoapRecord }) => {
           </div>
         ))}
       </div>
+      {images.length > 0 && (
+        <div className="timeline-soap-images">
+          <Text strong>Ảnh khám lâm sàng</Text>
+          <MedicalRecordImages urls={images} />
+        </div>
+      )}
       {record.prescriptions.length > 0 && (
         <>
           <Text strong>Đơn thuốc</Text>
@@ -399,7 +414,12 @@ const ServiceDetails = ({ service }: { service: PetTimelineServiceItem }) => {
           items={[
             {
               key: service._id,
-              label: `Hồ sơ chi tiết${service.medicalRecord?.prescriptions.length ? ` · ${service.medicalRecord.prescriptions.length} thuốc` : ''}`,
+              label: [
+                'Hồ sơ chi tiết',
+                describeRecordAttachments(service.medicalRecord),
+              ]
+                .filter(Boolean)
+                .join(' · '),
               children: (
                 <Space direction="vertical" style={{ width: '100%' }}>
                   {details}

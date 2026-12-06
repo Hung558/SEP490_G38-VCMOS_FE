@@ -1,17 +1,104 @@
 import type {
   CompleteMedicalRecordPayload,
   MedicalRecord,
+  MedicalRecordRequestBody,
   MedicalRecordServiceRef,
   Prescription,
   PrescriptionInput,
   SaveMedicalRecordPayload,
 } from '../../types/api/medical-record.api';
+import { getSafeTimelineHttpUrl } from '../PetTimelineService/helpers.ts';
 
 // Giới hạn theo BE (medicalRecord.validator.js)
 export const SOAP_TEXT_MAX = 3000;
 export const PRESCRIPTION_TEXT_MAX = 300;
 export const DURATION_DAYS_MIN = 1;
 export const DURATION_DAYS_MAX = 365;
+
+// Ảnh khám lâm sàng (BE 20cd0a0: upload.middleware.js, medicalRecord.validator.js)
+export const MEDICAL_IMAGE_MAX_COUNT = 10;
+export const MEDICAL_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
+export const MEDICAL_IMAGE_MIME_TYPES = [
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+];
+/**
+ * Up to 10 photos of 5 MB go to the BE and on to Cloudinary before it answers,
+ * longer than the 60 s axios default; a retry after a timeout would upload twice
+ */
+export const MEDICAL_IMAGE_UPLOAD_TIMEOUT_MS = 180_000;
+
+/** Why a chosen photo cannot be sent, or undefined when it can */
+export const validateMedicalRecordImage = ({
+  type,
+  size,
+}: Pick<File, 'type' | 'size'>): string | undefined => {
+  if (!MEDICAL_IMAGE_MIME_TYPES.includes(type))
+    return 'Ảnh phải có định dạng JPG, PNG hoặc WebP.';
+  if (size <= 0) return 'Tệp ảnh rỗng hoặc không hợp lệ.';
+  // Busboy reports LIMIT_FILE_SIZE once a file reaches the limit, not only past it
+  if (size >= MEDICAL_IMAGE_MAX_BYTES) return 'Mỗi ảnh phải nhỏ hơn 5 MB.';
+  return undefined;
+};
+
+/** Saved exam photos that can be shown: plain http(s) links, each once */
+export const getMedicalRecordImageUrls = (
+  record?: { imageUrls?: readonly string[] | null } | null
+): string[] => {
+  const urls: string[] = [];
+  for (const value of record?.imageUrls || []) {
+    if (
+      typeof value === 'string' &&
+      getSafeTimelineHttpUrl(value) &&
+      !urls.includes(value)
+    )
+      urls.push(value);
+  }
+  return urls;
+};
+
+export interface MedicalRecordImageChanges {
+  /** `imageUrls` of the record as the BE last returned it */
+  savedUrls?: readonly string[] | null;
+  /** Saved photos the vet removed on screen */
+  removedUrls: readonly string[];
+  /** Photos chosen on screen, not uploaded yet */
+  newFiles: readonly File[];
+}
+
+/**
+ * Body of PUT and POST /complete with the photo changes (BE 20cd0a0):
+ * - nothing removed and no new photo: the JSON payload as before; without
+ *   `imageUrls` the BE keeps every saved photo
+ * - a saved photo removed: `imageUrls` lists the saved photos still kept, and
+ *   the BE deletes the others once the record is saved
+ * - new photos: multipart, files in `images`, arrays as JSON strings
+ */
+export const buildMedicalRecordRequest = (
+  payload: SaveMedicalRecordPayload,
+  images?: MedicalRecordImageChanges
+): MedicalRecordRequestBody => {
+  const saved = images?.savedUrls || [];
+  const removed = new Set(images?.removedUrls || []);
+  const body: SaveMedicalRecordPayload = saved.some(url => removed.has(url))
+    ? { ...payload, imageUrls: saved.filter(url => !removed.has(url)) }
+    : payload;
+  const files = images?.newFiles || [];
+  if (files.length === 0) return body;
+
+  const form = new FormData();
+  for (const key of ['objectiveNote', 'assessment', 'plan', 'notes'] as const) {
+    const value = body[key];
+    if (value !== undefined) form.append(key, value);
+  }
+  if (body.weight !== undefined) form.append('weight', String(body.weight));
+  if (body.prescriptions)
+    form.append('prescriptions', JSON.stringify(body.prescriptions));
+  if (body.imageUrls) form.append('imageUrls', JSON.stringify(body.imageUrls));
+  for (const file of files) form.append('images', file, file.name);
+  return form;
+};
 
 export type SoapFieldKey =
   | 'subjectiveNote'
@@ -215,6 +302,20 @@ export const formatPrescription = (p: Prescription): string => {
     p.frequency,
     typeof p.durationDays === 'number' ? `${p.durationDays} ngày` : '',
   ]
+    .filter(Boolean)
+    .join(' · ');
+};
+
+/** "2 thuốc · 3 ảnh", shown after "Hồ sơ chi tiết" on the pet timeline; '' when neither */
+export const describeRecordAttachments = (
+  record?: {
+    prescriptions?: readonly unknown[] | null;
+    imageUrls?: readonly string[] | null;
+  } | null
+): string => {
+  const medicines = record?.prescriptions?.length || 0;
+  const photos = getMedicalRecordImageUrls(record).length;
+  return [medicines ? `${medicines} thuốc` : '', photos ? `${photos} ảnh` : '']
     .filter(Boolean)
     .join(' · ');
 };
