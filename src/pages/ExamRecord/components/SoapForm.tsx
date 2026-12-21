@@ -36,11 +36,15 @@ import MedicalRecordService, {
   buildCompleteMedicalRecordPayload,
   buildMedicalRecordPayload,
   buildMedicalRecordRequest,
+  findDuplicatePrescriptionIndex,
   findMissingSoapFields,
+  getDuplicatePrescriptionMessage,
   getMedicalRecordImageUrls,
+  getPrescriptionProductKey,
   recordToFormValues,
   toMedicalRecordFieldPath,
   type MedicalRecordFormValues,
+  type PrescriptionRow,
 } from '@/services/MedicalRecordService';
 import { extractApiError } from '@/services/AppointmentServiceService';
 import { MSG_PET_WEIGHT, isValidPetWeight } from '@/constants/pet';
@@ -167,6 +171,24 @@ const SoapForm = ({
     }
     return options;
   }, [products, record]);
+
+  // A duplicate is judged against the other lines, so when the chosen medicines
+  // change (pick, add, remove a line) every line is checked again: the error
+  // on line 2 clears as soon as line 1 changes or is removed
+  const lastProductKey = useRef<string | null>(null);
+  const recheckDuplicateProducts = (rows?: PrescriptionRow[]) => {
+    const key = getPrescriptionProductKey(rows);
+    if (key === lastProductKey.current) return;
+    lastProductKey.current = key;
+    const anyForm = form as FormInstance;
+    const names = (rows || []).flatMap((row, index) => {
+      const path = ['prescriptions', index, 'productId'];
+      return row?.productId || anyForm.getFieldError(path).length > 0
+        ? [path]
+        : [];
+    });
+    if (names.length > 0) anyForm.validateFields(names).catch(() => {});
+  };
 
   const applyServerError = async (err: unknown, fallback: string) => {
     const { message, statusCode, fieldErrors } = extractApiError(err, fallback);
@@ -297,7 +319,10 @@ const SoapForm = ({
         layout="vertical"
         initialValues={recordToFormValues(record, petWeight)}
         disabled={!editable || busy}
-        onValuesChange={() => setDirty(true)}
+        onValuesChange={(_, all) => {
+          setDirty(true);
+          recheckDuplicateProducts(all.prescriptions);
+        }}
       >
         <SectionBlock>
           <div className="section-title">
@@ -449,6 +474,21 @@ const SoapForm = ({
                           label={`Thuốc ${field.name + 1}`}
                           rules={[
                             { required: true, message: 'Vui lòng chọn thuốc' },
+                            ({ getFieldValue }) => ({
+                              validator: () => {
+                                const first = findDuplicatePrescriptionIndex(
+                                  getFieldValue('prescriptions'),
+                                  field.name
+                                );
+                                return first < 0
+                                  ? Promise.resolve()
+                                  : Promise.reject(
+                                      new Error(
+                                        getDuplicatePrescriptionMessage(first)
+                                      )
+                                    );
+                              },
+                            }),
                           ]}
                         >
                           <Select
@@ -552,6 +592,9 @@ const SoapForm = ({
                           onClick={() => {
                             remove(field.name);
                             setDirty(true);
+                            recheckDuplicateProducts(
+                              form.getFieldValue('prescriptions')
+                            );
                           }}
                         >
                           Bỏ thuốc này
