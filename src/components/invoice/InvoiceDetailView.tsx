@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Alert, Descriptions, Space, Tag, Typography } from 'antd';
 import dayjs from 'dayjs';
-import type { Invoice, InvoiceItem } from '@/types';
+import type { Invoice } from '@/types';
 import {
   getInvoiceMethodLabel,
   getInvoiceOrderCode,
@@ -11,6 +11,7 @@ import {
   getInvoiceStatusLabel,
   isInvoiceUnpaid,
 } from '@/services/InvoiceService';
+import { useInvoicePrescriptionNotes } from '@/hooks/useInvoicePrescriptionNotes';
 import InvoiceLinesTable from './InvoiceLinesTable';
 
 const { Text } = Typography;
@@ -22,8 +23,6 @@ interface InvoiceDetailViewProps {
   invoice: Invoice;
   /** Hide the owner for the owner's own screens */
   showOwner?: boolean;
-  onRemoveLine?: (item: InvoiceItem) => void;
-  removingId?: string;
   /** Buttons under the lines, e.g. the receipt PDF */
   actions?: ReactNode;
   /** Owner screens: an Unpaid bill is paid at the desk (nghiệp vụ 4.6) */
@@ -34,14 +33,13 @@ interface InvoiceDetailViewProps {
 const InvoiceDetailView = ({
   invoice,
   showOwner = true,
-  onRemoveLine,
-  removingId,
   actions,
   payAtCounterHint = false,
 }: InvoiceDetailViewProps) => {
   const pet = getInvoicePet(invoice);
   const owner = getInvoiceOwner(invoice);
   const orderCode = getInvoiceOrderCode(invoice);
+  const prescriptionNotes = useInvoicePrescriptionNotes(invoice);
 
   return (
     <Space direction="vertical" size={12} style={{ width: '100%' }}>
@@ -130,8 +128,7 @@ const InvoiceDetailView = ({
       />
       <InvoiceLinesTable
         invoice={invoice}
-        onRemove={onRemoveLine}
-        removingId={removingId}
+        prescriptionNotes={prescriptionNotes}
       />
       {actions && <Space wrap>{actions}</Space>}
     </Space>

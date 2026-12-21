@@ -1,33 +1,25 @@
-import { Button, Popconfirm, Table, Tag, Typography } from 'antd';
+import { Table, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
-import { DeleteOutlined } from '@ant-design/icons';
 import type { Invoice, InvoiceItem } from '@/types';
-import {
-  formatVnd,
-  getInvoiceItemTypeLabel,
-  isRemovableInvoiceLine,
-} from '@/services/InvoiceService';
+import { formatVnd } from '@/services/InvoiceService';
+import type { PrescriptionNote } from '@/services/InvoiceService';
+import { InvoiceLineName, InvoiceTypeTag } from './InvoiceLineParts';
 
 const { Text } = Typography;
 
-const TYPE_COLORS: Record<string, string> = {
-  Service: 'blue',
-  Product: 'gold',
-  InpatientDay: 'purple',
-};
-
 interface InvoiceLinesTableProps {
-  invoice: Pick<Invoice, 'items' | 'totalAmount' | 'paymentStatus'>;
-  /** K1, UC-45 5a: product lines of an Unpaid bill can come off */
-  onRemove?: (item: InvoiceItem) => void;
-  removingId?: string;
+  invoice: Pick<Invoice, 'items' | 'totalAmount'>;
+  /** Usage and note of the prescribed medicines, by product id, shown under the name */
+  prescriptionNotes?: Record<string, PrescriptionNote[]>;
 }
 
-/** H4: the lines keep the name and price of the moment of issue (BR-16) */
+/**
+ * H4: the lines keep the name and price of the moment of issue (BR-16). An
+ * issued bill is read only (21/12): lines are chosen on the issue screen.
+ */
 const InvoiceLinesTable = ({
   invoice,
-  onRemove,
-  removingId,
+  prescriptionNotes,
 }: InvoiceLinesTableProps) => {
   const columns: ColumnsType<InvoiceItem> = [
     {
@@ -35,13 +27,23 @@ const InvoiceLinesTable = ({
       dataIndex: 'type',
       key: 'type',
       width: 130,
-      render: (type: string) => (
-        <Tag color={TYPE_COLORS[type] || 'default'}>
-          {getInvoiceItemTypeLabel(type)}
-        </Tag>
+      render: (type: string) => <InvoiceTypeTag type={type} />,
+    },
+    {
+      title: 'Tên',
+      dataIndex: 'itemNameSnapshot',
+      key: 'name',
+      render: (name: string, item) => (
+        <InvoiceLineName
+          name={name}
+          notes={
+            item.type === 'Product' && item.refId
+              ? prescriptionNotes?.[item.refId]
+              : undefined
+          }
+        />
       ),
     },
-    { title: 'Tên', dataIndex: 'itemNameSnapshot', key: 'name' },
     {
       title: 'Đơn giá',
       dataIndex: 'unitPriceSnapshot',
@@ -67,32 +69,6 @@ const InvoiceLinesTable = ({
     },
   ];
 
-  if (onRemove) {
-    columns.push({
-      title: '',
-      key: 'remove',
-      width: 48,
-      render: (_, item) =>
-        isRemovableInvoiceLine(invoice, item) ? (
-          <Popconfirm
-            title="Bỏ dòng này khỏi hóa đơn?"
-            okText="Bỏ"
-            cancelText="Giữ lại"
-            onConfirm={() => onRemove(item)}
-          >
-            <Button
-              size="small"
-              type="text"
-              danger
-              aria-label={`Bỏ ${item.itemNameSnapshot}`}
-              icon={<DeleteOutlined />}
-              loading={removingId === item._id}
-            />
-          </Popconfirm>
-        ) : null,
-    });
-  }
-
   return (
     <Table
       size="small"
@@ -111,7 +87,6 @@ const InvoiceLinesTable = ({
               {formatVnd(invoice.totalAmount)}
             </Text>
           </Table.Summary.Cell>
-          {onRemove && <Table.Summary.Cell index={2} />}
         </Table.Summary.Row>
       )}
     />
