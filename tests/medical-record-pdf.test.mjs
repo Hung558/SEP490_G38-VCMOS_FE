@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as medical from '../src/services/MedicalRecordService/helpers.ts';
+import * as invoice from '../src/services/InvoiceService/helpers.ts';
 import { apiMedicalRecordPdf } from '../src/services/MedicalRecordService/urls.ts';
 import { readBlobError } from '../src/services/01_axios/readBlobError.ts';
 
@@ -124,6 +125,71 @@ test('visit PDF button: hidden for roles the BE refuses, names the file, toasts 
   assert.match(button, /label = MEDICAL_RECORD_PDF_LABEL,/);
   assert.equal(medical.MEDICAL_RECORD_PDF_LABEL, 'Tải phiếu khám PDF');
   assert.match(button, /disabled=\{Boolean\(disabledReason\)\}/);
+});
+
+test('issued bill: one visit per exam of its order with a record, oldest first', () => {
+  const ORDER = '6b28e16f73eb2b1e2e62c701';
+  const visit = (id, status, orderId, name, createdAt) => ({
+    createdAt,
+    appointmentServiceId: {
+      _id: id,
+      status,
+      orderId: { _id: orderId, code: 'APT-XWBLAE' },
+      serviceId: name ? { _id: `cat-${id}`, name } : 'cat-id-only',
+    },
+  });
+  const visits = invoice.collectInvoiceVisits(
+    [
+      visit('s2', 'Done', ORDER, 'QA Tiêm phòng dại', '2026-12-21T03:00:00Z'),
+      visit('s1', 'Done', ORDER, 'QA Khám da liễu', '2026-12-21T02:00:00Z'),
+      // Another visit of the pet, and a service of this order that was not done
+      visit('s3', 'Done', '6b28e16f73eb2b1e2e62c702', 'Khám', '2026-12-01'),
+      visit('s4', 'Cancelled', ORDER, 'Khám lại', '2026-12-21T04:00:00Z'),
+      // The catalog service not populated: a plain name
+      visit('s5', 'Done', ORDER, undefined, '2026-12-21T05:00:00Z'),
+      { createdAt: '2026-12-21', appointmentServiceId: 's6' },
+    ],
+    ORDER
+  );
+  assert.deepEqual(visits, [
+    {
+      appointmentServiceId: 's1',
+      serviceName: 'QA Khám da liễu',
+      orderCode: 'APT-XWBLAE',
+    },
+    {
+      appointmentServiceId: 's2',
+      serviceName: 'QA Tiêm phòng dại',
+      orderCode: 'APT-XWBLAE',
+    },
+    {
+      appointmentServiceId: 's5',
+      serviceName: 'Dịch vụ khám',
+      orderCode: 'APT-XWBLAE',
+    },
+  ]);
+  assert.deepEqual(invoice.collectInvoiceVisits(visits, undefined), []);
+  // One exam: the plain label; several: each says its service
+  assert.equal(medical.getMedicalRecordPdfLabel(), 'Tải phiếu khám PDF');
+  assert.equal(
+    medical.getMedicalRecordPdfLabel('QA Tiêm phòng dại'),
+    'Tải phiếu khám PDF · QA Tiêm phòng dại'
+  );
+});
+
+test('issued bill: the visit PDF buttons sit under the receipt PDF', () => {
+  const view = read('components/invoice/InvoiceDetailView.tsx');
+  const actionsAt = view.indexOf('{actions && <Space wrap>{actions}</Space>}');
+  const visitsAt = view.indexOf('{visits.length > 0 && (');
+  assert.ok(actionsAt > 0 && visitsAt > actionsAt, 'visits after the actions');
+  assert.match(
+    view.slice(visitsAt),
+    /visits\.map\(visit => \(\s*<MedicalRecordPdfButton\s+key=\{visit\.appointmentServiceId\}\s+appointmentServiceId=\{visit\.appointmentServiceId\}\s+orderCode=\{visit\.orderCode\}\s+label=\{getMedicalRecordPdfLabel\(\s*visits\.length > 1 \? visit\.serviceName : undefined\s*\)\}/
+  );
+  const hook = read('hooks/useInvoiceVisitRecords.ts');
+  assert.match(hook, /visits: collectInvoiceVisits\(records, orderId\)/);
+  // Every bill with a pet and an order reads the records, medicines or not
+  assert.match(hook, /if \(!petId \|\| !orderId\) return;/);
 });
 
 test('visit PDF button: in the record modal, the history list, the exam page and the timeline', () => {

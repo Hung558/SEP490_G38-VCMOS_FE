@@ -136,18 +136,20 @@ test('issued bill: the detail view reads the notes and the lines table shows the
     'utf8'
   );
   const hook = readFileSync(
-    new URL('../src/hooks/useInvoicePrescriptionNotes.ts', import.meta.url),
+    new URL('../src/hooks/useInvoiceVisitRecords.ts', import.meta.url),
     'utf8'
   );
   const parts = readFileSync(
     new URL('../src/components/invoice/InvoiceLineParts.tsx', import.meta.url),
     'utf8'
   );
+  // 21/12: one read of the records gives the notes and the visit PDFs
   assert.match(
     view,
-    /const prescriptionNotes = useInvoicePrescriptionNotes\(invoice\)/
+    /const \{ prescriptionNotes, visits \} = useInvoiceVisitRecords\(invoice\)/
   );
   assert.match(view, /prescriptionNotes=\{prescriptionNotes\}/);
+  assert.match(hook, /collectPrescriptionNotes\(records, orderId\)/);
   assert.match(
     table,
     /item\.type === 'Product' && item\.refId\s*\?\s*prescriptionNotes\?\.\[item\.refId\]/

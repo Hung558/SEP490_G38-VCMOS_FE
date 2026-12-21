@@ -11,7 +11,9 @@ import {
   getInvoiceStatusLabel,
   isInvoiceUnpaid,
 } from '@/services/InvoiceService';
-import { useInvoicePrescriptionNotes } from '@/hooks/useInvoicePrescriptionNotes';
+import { getMedicalRecordPdfLabel } from '@/services/MedicalRecordService';
+import { useInvoiceVisitRecords } from '@/hooks/useInvoiceVisitRecords';
+import MedicalRecordPdfButton from '@/components/medical/MedicalRecordPdfButton';
 import InvoiceLinesTable from './InvoiceLinesTable';
 
 const { Text } = Typography;
@@ -39,7 +41,7 @@ const InvoiceDetailView = ({
   const pet = getInvoicePet(invoice);
   const owner = getInvoiceOwner(invoice);
   const orderCode = getInvoiceOrderCode(invoice);
-  const prescriptionNotes = useInvoicePrescriptionNotes(invoice);
+  const { prescriptionNotes, visits } = useInvoiceVisitRecords(invoice);
 
   return (
     <Space direction="vertical" size={12} style={{ width: '100%' }}>
@@ -131,6 +133,21 @@ const InvoiceDetailView = ({
         prescriptionNotes={prescriptionNotes}
       />
       {actions && <Space wrap>{actions}</Space>}
+      {/* 21/12: the visit PDF of each exam of this bill, under the receipt PDF */}
+      {visits.length > 0 && (
+        <Space wrap>
+          {visits.map(visit => (
+            <MedicalRecordPdfButton
+              key={visit.appointmentServiceId}
+              appointmentServiceId={visit.appointmentServiceId}
+              orderCode={visit.orderCode}
+              label={getMedicalRecordPdfLabel(
+                visits.length > 1 ? visit.serviceName : undefined
+              )}
+            />
+          ))}
+        </Space>
+      )}
     </Space>
   );
 };

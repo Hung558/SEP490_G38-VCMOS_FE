@@ -400,6 +400,12 @@ export const canDownloadMedicalRecordPdf = (role?: string | null): boolean =>
 
 export const MEDICAL_RECORD_PDF_LABEL = 'Tải phiếu khám PDF';
 
+/** With several exams in one place, the service name tells their PDFs apart */
+export const getMedicalRecordPdfLabel = (serviceName?: string): string =>
+  serviceName
+    ? `${MEDICAL_RECORD_PDF_LABEL} · ${serviceName}`
+    : MEDICAL_RECORD_PDF_LABEL;
+
 /** The name the BE gives it: phieu-kham-<order code>.pdf, odd characters dropped */
 export const getMedicalRecordPdfName = (
   orderCode?: string | null,
