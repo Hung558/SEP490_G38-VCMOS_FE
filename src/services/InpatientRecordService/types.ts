@@ -7,6 +7,8 @@ export interface InpatientLog {
   date: string;
   observations?: string;
   notes?: string;
+  /** Photos attached when the log was written (BE 8ed5bba, at most 10) */
+  imageUrls?: string[];
   recordedById: Ref<{ fullName: string }>;
   createdAt: string;
 }

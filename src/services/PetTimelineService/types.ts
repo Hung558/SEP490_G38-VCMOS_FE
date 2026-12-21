@@ -130,6 +130,8 @@ export interface PetTimelineInpatientLog {
   recordedBy: PetTimelineRefValue;
   observations?: string;
   notes?: string;
+  /** Photos of the log (BE 8ed5bba) */
+  imageUrls?: string[];
   createdAt?: string;
 }
 export interface PetTimelineInpatientRecord {
