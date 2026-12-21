@@ -6,12 +6,14 @@ import type { MedicalRecord } from '@/types';
 import MedicalRecordService, {
   getMedicalRecordStatus,
   getRecordDoctorName,
+  getRecordOrderCode,
   getRecordServiceName,
   getRecordServiceRef,
   getRecordVisitDate,
 } from '@/services/MedicalRecordService';
 import { extractApiError } from '@/services/AppointmentServiceService';
 import MedicalRecordView from './MedicalRecordView';
+import MedicalRecordPdfButton from './MedicalRecordPdfButton';
 
 interface PetMedicalHistoryProps {
   petId: string;
@@ -87,6 +89,7 @@ const PetMedicalHistory = ({
       items={records.map(record => {
         const status = getMedicalRecordStatus(record.status);
         const visitDate = getRecordVisitDate(record);
+        const serviceId = getRecordServiceRef(record)?._id;
         return {
           key: record._id,
           label: (
@@ -102,7 +105,19 @@ const PetMedicalHistory = ({
               <Tag color={status.color}>{status.label}</Tag>
             </Space>
           ),
-          children: <MedicalRecordView record={record} showHeader={false} />,
+          children: (
+            <>
+              <MedicalRecordView record={record} showHeader={false} />
+              {serviceId && (
+                <div style={{ marginTop: 12 }}>
+                  <MedicalRecordPdfButton
+                    appointmentServiceId={serviceId}
+                    orderCode={getRecordOrderCode(record)}
+                  />
+                </div>
+              )}
+            </>
+          ),
         };
       })}
     />

@@ -6,3 +6,5 @@ export const apiCompleteConsultation = (appointmentServiceId: string) =>
   `/medical-records/service/${appointmentServiceId}/complete`;
 export const apiPetMedicalHistory = (petId: string) =>
   `/medical-records/pet/${petId}`;
+export const apiMedicalRecordPdf = (appointmentServiceId: string) =>
+  `/medical-records/service/${appointmentServiceId}/pdf`;

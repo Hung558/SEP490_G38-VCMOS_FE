@@ -1,7 +1,10 @@
+import type { AxiosResponse } from 'axios';
 import api from '../01_axios';
+import { readBlobError } from '../01_axios/readBlobError';
 import {
   apiCompleteConsultation,
   apiMedicalRecordByService,
+  apiMedicalRecordPdf,
   apiPetMedicalHistory,
   apiStartConsultation,
 } from './urls';
@@ -84,12 +87,29 @@ const getPetHistory = (
 ): Promise<PetMedicalHistoryResponse> =>
   api.get(apiPetMedicalHistory(petId), { signal: options?.signal });
 
+/**
+ * Phiếu khám PDF của một ca khám (BE e537bbc): Bác sĩ, Lễ tân, Admin, đúng chủ
+ * nuôi; nhân viên spa 403; 404 khi chưa có bệnh án. Cần token nên tải dạng blob
+ * GET /api/medical-records/service/:appointmentServiceId/pdf
+ */
+const getPdf = async (appointmentServiceId: string): Promise<Blob> => {
+  try {
+    const response = (await api.get(apiMedicalRecordPdf(appointmentServiceId), {
+      responseType: 'blob',
+    })) as unknown as AxiosResponse<Blob>;
+    return response.data;
+  } catch (error) {
+    throw await readBlobError(error);
+  }
+};
+
 const MedicalRecordService = {
   startConsultation,
   getByService,
   saveDraft,
   completeConsultation,
   getPetHistory,
+  getPdf,
 };
 
 export * from './urls';

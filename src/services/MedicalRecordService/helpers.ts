@@ -386,3 +386,47 @@ export const getRecordOrderCode = (
   const order = getRecordServiceRef(record)?.orderId;
   return order && typeof order === 'object' ? order.code : '';
 };
+
+/** Roles the BE lets download the visit PDF (route authorize); groomers get 403 */
+export const MEDICAL_RECORD_PDF_ROLES: readonly string[] = [
+  'Veterinarian',
+  'Receptionist',
+  'Admin',
+  'PetOwner',
+];
+
+export const canDownloadMedicalRecordPdf = (role?: string | null): boolean =>
+  Boolean(role) && MEDICAL_RECORD_PDF_ROLES.includes(role as string);
+
+export const MEDICAL_RECORD_PDF_LABEL = 'Tải phiếu khám PDF';
+
+/** The name the BE gives it: phieu-kham-<order code>.pdf, odd characters dropped */
+export const getMedicalRecordPdfName = (
+  orderCode?: string | null,
+  appointmentServiceId?: string | null
+): string => {
+  const suffix = String(orderCode || appointmentServiceId || '').replace(
+    /[^A-Za-z0-9_-]/g,
+    ''
+  );
+  return `phieu-kham-${suffix || 'medical-record'}.pdf`;
+};
+
+/** Exam page states that show the record as saved, with no exam running */
+const EXAM_PDF_STATUSES: readonly string[] = ['Done', 'Cancelled', 'Overdue'];
+
+/**
+ * Exam page (21/12): the vet gets the visit PDF once the exam is done or the
+ * record is read only, not while examining: the PDF prints only what is saved
+ */
+export const canExportExamRecordPdf = (
+  serviceStatus?: string | null,
+  record?: { status?: string } | null
+): boolean =>
+  Boolean(record) &&
+  (isMedicalRecordLocked(record) ||
+    EXAM_PDF_STATUSES.includes(serviceStatus || ''));
+
+/** Shown on the exam page PDF button while the form has unsaved changes */
+export const EXAM_PDF_UNSAVED_HINT =
+  'Lưu nháp trước: phiếu khám chỉ in phần đã lưu.';
