@@ -3,9 +3,12 @@ import { Alert, Button, Empty, Modal, Skeleton, Space } from 'antd';
 import { MedicineBoxOutlined } from '@ant-design/icons';
 import axios from 'axios';
 import type { MedicalRecord } from '@/types';
-import MedicalRecordService from '@/services/MedicalRecordService';
+import MedicalRecordService, {
+  getRecordOrderCode,
+} from '@/services/MedicalRecordService';
 import { extractApiError } from '@/services/AppointmentServiceService';
 import MedicalRecordView from './MedicalRecordView';
+import MedicalRecordPdfButton from './MedicalRecordPdfButton';
 import ServiceSubtasksModal from '@/components/clinicalSubtasks/ServiceSubtasksModal';
 
 interface MedicalRecordModalProps {
@@ -80,12 +83,15 @@ const MedicalRecordModal = ({
         <>
           <MedicalRecordView record={record} />
           {appointmentServiceId && (
-            <Button
-              style={{ marginTop: 12 }}
-              onClick={() => setSubtasksFor(appointmentServiceId)}
-            >
-              Cận lâm sàng
-            </Button>
+            <Space wrap style={{ marginTop: 12 }}>
+              <Button onClick={() => setSubtasksFor(appointmentServiceId)}>
+                Cận lâm sàng
+              </Button>
+              <MedicalRecordPdfButton
+                appointmentServiceId={appointmentServiceId}
+                orderCode={getRecordOrderCode(record)}
+              />
+            </Space>
           )}
           {subtasksFor && subtasksFor === appointmentServiceId && (
             <ServiceSubtasksModal

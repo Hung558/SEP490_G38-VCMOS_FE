@@ -1,5 +1,6 @@
 import type { AxiosResponse } from 'axios';
 import api from '../01_axios';
+import { readBlobError } from '../01_axios/readBlobError';
 import type {
   BestSellingParams,
   BestSellingResponse,
@@ -120,19 +121,6 @@ const getBestSellingProducts = (
  */
 const verifyVnpayReturn = (search: string): Promise<VnpayReturnResult> =>
   api.get(`${apiVnpayReturn}${search.startsWith('?') ? search : `?${search}`}`);
-
-/** The BE answers a failed PDF request with JSON inside the blob */
-const readBlobError = async (error: unknown) => {
-  const response = (error as { response?: { data?: unknown } })?.response;
-  if (response && response.data instanceof Blob) {
-    try {
-      response.data = JSON.parse(await response.data.text());
-    } catch {
-      response.data = null;
-    }
-  }
-  return error;
-};
 
 /** GET /api/invoices/:id/pdf: biên lai PDF, cần token nên tải dạng blob */
 const getPdf = async (id: string): Promise<Blob> => {

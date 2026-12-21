@@ -79,6 +79,8 @@ interface SoapFormProps {
   onCompleted: (result: CompleteConsultationResponse) => void;
   /** Kiểm tra lại trạng thái mà không đặt lại form đang nhập. */
   onConflict: () => Promise<void>;
+  /** Whether the form has unsaved changes; false again when it unmounts */
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
 /** Form bệnh án SOAP và đơn thuốc; mount khi đã có dữ liệu nên mỗi lần mở là giá trị mới */
@@ -93,6 +95,7 @@ const SoapForm = ({
   onSaved,
   onCompleted,
   onConflict,
+  onDirtyChange,
 }: SoapFormProps) => {
   const [form] = Form.useForm<MedicalRecordFormValues>();
   const [dirty, setDirty] = useState(false);
@@ -148,6 +151,12 @@ const SoapForm = ({
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
   }, [dirty]);
+
+  // The exam page keeps the visit PDF from printing an older saved version
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+    return () => onDirtyChange?.(false);
+  }, [dirty, onDirtyChange]);
 
   // Active medicines and vaccines, plus the ones already prescribed that are no
   // longer sold, so a saved line never shows a bare id

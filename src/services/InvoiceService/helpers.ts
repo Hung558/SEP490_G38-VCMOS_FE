@@ -495,6 +495,66 @@ export const collectPrescribedProducts = (
 };
 
 /**
+ * The records of one order's Done services (what the BE bills), oldest first.
+ * The bill keeps no record, so they come from the pet's history.
+ */
+const recordsOfOrder = <
+  T extends { appointmentServiceId?: unknown; createdAt?: string },
+>(
+  records: readonly T[],
+  orderId: string | undefined
+): T[] => {
+  if (!orderId) return [];
+  return records
+    .filter(record => {
+      const service = asObject<{
+        _id: string;
+        status?: string;
+        orderId?: unknown;
+      }>(record.appointmentServiceId);
+      const order = service?.orderId;
+      const id = typeof order === 'string' ? order : asObject(order)?._id;
+      return service?.status === 'Done' && id === orderId;
+    })
+    .sort((a, b) =>
+      String(a.createdAt || '').localeCompare(String(b.createdAt || ''))
+    );
+};
+
+/** An exam of a bill's order that has a medical record */
+export interface InvoiceVisit {
+  appointmentServiceId: string;
+  serviceName: string;
+  orderCode?: string;
+}
+
+/**
+ * 21/12: the exams of a bill's order with a record, oldest first: the issued
+ * bill gives each one a visit PDF button under the receipt PDF
+ */
+export const collectInvoiceVisits = (
+  records: readonly { appointmentServiceId?: unknown; createdAt?: string }[],
+  orderId: string | undefined
+): InvoiceVisit[] =>
+  recordsOfOrder(records, orderId).flatMap(record => {
+    const service = asObject<{
+      _id: string;
+      serviceId?: unknown;
+      orderId?: unknown;
+    }>(record.appointmentServiceId);
+    if (!service?._id) return [];
+    const catalog = asObject<{ _id: string; name?: string }>(service.serviceId);
+    const order = asObject<{ _id: string; code?: string }>(service.orderId);
+    return [
+      {
+        appointmentServiceId: service._id,
+        serviceName: catalog?.name || 'Dịch vụ khám',
+        orderCode: order?.code,
+      },
+    ];
+  });
+
+/**
  * Usage of the medicines prescribed in one order, by product id, for the bill
  * lines (issue screen and issued bill). The bill keeps no usage, so it is read again from the
  * pet's records: only the order's Done services, like the BE when it bills
@@ -509,21 +569,7 @@ export const collectPrescriptionNotes = (
   orderId: string | undefined
 ): Record<string, PrescriptionNote[]> => {
   const notes: Record<string, PrescriptionNote[]> = {};
-  if (!orderId) return notes;
-  const ofOrder = records.filter(record => {
-    const service = asObject<{
-      _id: string;
-      status?: string;
-      orderId?: unknown;
-    }>(record.appointmentServiceId);
-    const order = service?.orderId;
-    const id = typeof order === 'string' ? order : asObject(order)?._id;
-    return service?.status === 'Done' && id === orderId;
-  });
-  ofOrder.sort((a, b) =>
-    String(a.createdAt || '').localeCompare(String(b.createdAt || ''))
-  );
-  for (const record of ofOrder) {
+  for (const record of recordsOfOrder(records, orderId)) {
     for (const rx of record.prescriptions || []) {
       const id = prescriptionProductId(rx);
       if (!id) continue;

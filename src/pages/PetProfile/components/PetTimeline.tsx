@@ -54,6 +54,7 @@ import {
   getMedicalRecordImageUrls,
 } from '@/services/MedicalRecordService';
 import { MedicalRecordImages } from '@/components/medical/MedicalRecordView';
+import MedicalRecordPdfButton from '@/components/medical/MedicalRecordPdfButton';
 import InvoicePdfButton from '@/components/invoice/InvoicePdfButton';
 import { INVOICE_METHOD_LABELS } from '@/services/InvoiceService';
 import { formatInpatientLogTime } from '@/services/InpatientRecordService/helpers';
@@ -238,7 +239,15 @@ const InvoiceSummary = ({
   </Card>
 );
 
-const SoapRecord = ({ record }: { record: PetTimelineSoapRecord }) => {
+const SoapRecord = ({
+  record,
+  appointmentServiceId,
+  orderCode,
+}: {
+  record: PetTimelineSoapRecord;
+  appointmentServiceId: string;
+  orderCode?: string;
+}) => {
   const fields = [
     ['Chủ quan', record.subjectiveNote],
     ['Khách quan', record.objectiveNote],
@@ -248,7 +257,18 @@ const SoapRecord = ({ record }: { record: PetTimelineSoapRecord }) => {
   ].filter((field): field is [string, string] => Boolean(field[1]?.trim()));
   const images = getMedicalRecordImageUrls(record);
   return (
-    <Card size="small" title="Bệnh án">
+    <Card
+      size="small"
+      title="Bệnh án"
+      // Groomers open this page too; the button hides itself for them (BE 403)
+      extra={
+        <MedicalRecordPdfButton
+          size="small"
+          appointmentServiceId={appointmentServiceId}
+          orderCode={orderCode}
+        />
+      }
+    >
       <div className="timeline-soap">
         {fields.map(([title, value]) => (
           <div className="timeline-soap-field" key={title}>
@@ -299,7 +319,13 @@ const SoapRecord = ({ record }: { record: PetTimelineSoapRecord }) => {
   );
 };
 
-const ServiceDetails = ({ service }: { service: PetTimelineServiceItem }) => {
+const ServiceDetails = ({
+  service,
+  orderCode,
+}: {
+  service: PetTimelineServiceItem;
+  orderCode?: string;
+}) => {
   const serviceRef = service.service;
   const serviceName =
     getPetTimelineRefName(serviceRef) ||
@@ -313,6 +339,8 @@ const ServiceDetails = ({ service }: { service: PetTimelineServiceItem }) => {
       <SoapRecord
         key={`soap-${service.medicalRecord._id}`}
         record={service.medicalRecord}
+        appointmentServiceId={service._id}
+        orderCode={orderCode}
       />
     );
   if (service.groomingNote)
@@ -498,7 +526,11 @@ const Milestone = ({
       </Text>
     )}
     {item.services.map(service => (
-      <ServiceDetails key={service._id} service={service} />
+      <ServiceDetails
+        key={service._id}
+        service={service}
+        orderCode={item.code}
+      />
     ))}
     {item.inpatientRecord && (
       <Card size="small" title="Đợt điều trị nội trú">

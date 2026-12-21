@@ -39,6 +39,8 @@ import AppointmentServiceService, {
   getServiceRefCategory,
 } from '@/services/AppointmentServiceService';
 import MedicalRecordService, {
+  EXAM_PDF_UNSAVED_HINT,
+  canExportExamRecordPdf,
   getRecordServiceRef,
   isMedicalRecordLocked,
 } from '@/services/MedicalRecordService';
@@ -46,6 +48,7 @@ import ProductService, { type Product } from '@/services/ProductService';
 import { getAppointmentStatusLabel } from '@/services/AppointmentOrderService';
 import { describeWalkInPet } from '@/services/WalkInService';
 import MedicalRecordView from '@/components/medical/MedicalRecordView';
+import MedicalRecordPdfButton from '@/components/medical/MedicalRecordPdfButton';
 import PetTimeline from '@/pages/PetProfile/components/PetTimeline';
 import {
   PageHeader,
@@ -124,6 +127,8 @@ const ExamRecordCase = ({
   const [historyOpen, setHistoryOpen] = useState(false);
   // Bumped after every load so the form remounts with the server's values
   const [formKey, setFormKey] = useState(0);
+  // The PDF prints only what is saved: no download while the form has changes
+  const [formDirty, setFormDirty] = useState(false);
 
   const fetchCase = useCallback(async () => {
     const queue = await AppointmentServiceService.listMyQueue();
@@ -382,6 +387,7 @@ const ExamRecordCase = ({
           productsError={productsError}
           serviceStatus={status}
           openSubtasks={openSubtasks}
+          onDirtyChange={setFormDirty}
           onSaved={saved => {
             setRecord(saved);
             if (saved && typeof saved.petId === 'object') setPet(saved.petId);
@@ -480,6 +486,13 @@ const ExamRecordCase = ({
             >
               Tiền sử bệnh
             </Button>
+            {canExportExamRecordPdf(status, record) && (
+              <MedicalRecordPdfButton
+                appointmentServiceId={appointmentServiceId}
+                orderCode={order?.code}
+                disabledReason={formDirty ? EXAM_PDF_UNSAVED_HINT : undefined}
+              />
+            )}
           </Space>
         </PageHeader>
 
