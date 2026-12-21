@@ -13,26 +13,23 @@ import {
 } from 'antd';
 import { toast } from 'sonner';
 import axios from 'axios';
-import type { Invoice, InvoiceItem, PayCashResponse } from '@/types';
+import type { Invoice, PayCashResponse } from '@/types';
 import InvoiceService, {
-  buildAddToBillPatch,
   formatVnd,
   getInvoiceMethodLabel,
   isInvoiceUnpaid,
   MSG_PAYMENT_SUCCESS,
   readInvoiceError,
   readPayosPayment,
-  RETAIL_QUANTITY_MAX,
 } from '@/services/InvoiceService';
-import type { Product } from '@/services/ProductService';
 import CreateInvoicePanel from './CreateInvoicePanel';
+import type { CheckoutOrder } from './CreateInvoicePanel';
 import InvoiceDetailView from './InvoiceDetailView';
 import InvoicePdfButton from './InvoicePdfButton';
-import ProductPicker from './ProductPicker';
 import CashPaymentPanel from './CashPaymentPanel';
 import PayosPaymentPanel from './PayosPaymentPanel';
 
-const { Title, Text } = Typography;
+const { Title } = Typography;
 
 type Phase = 'loading' | 'create' | 'invoice' | 'none' | 'error';
 type Method = 'cash' | 'payos';
@@ -40,19 +37,20 @@ type Method = 'cash' | 'payos';
 interface CheckoutModalProps {
   open: boolean;
   /** Bill this order (Chờ chủ đón), or show the bill it already has */
-  order?: { _id: string; code: string } | null;
+  order?: CheckoutOrder | null;
   /** Or open a known bill, e.g. from the invoice list */
   invoiceId?: string | null;
-  /** Receptionist: issue, edit and take payment. Admin only reads */
+  /** Receptionist: issue and take payment. Admin only reads */
   canPay: boolean;
   onClose: () => void;
-  /** A bill was issued, changed or paid: refresh the lists behind */
+  /** A bill was issued or paid: refresh the lists behind */
   onChanged?: () => void;
 }
 
 /**
  * SCR-20 thu ngân (nghiệp vụ 4.6, UC-45..47): lập hóa đơn cho đơn "Chờ chủ
- * đón", thêm bớt hàng bán lẻ, thu tiền mặt hoặc thanh toán QR, in biên lai.
+ * đón" (thuốc và hàng bán lẻ chọn ở bước lập), thu tiền mặt hoặc thanh toán
+ * QR, in biên lai. Hóa đơn đã lập không sửa được nữa, chỉ thanh toán (21/12).
  * Các khung thanh toán luôn được giữ lại khi đổi phương
  * thức, để mã QR đã đưa khách vẫn còn trên màn và vẫn được kiểm tra.
  */
@@ -69,9 +67,6 @@ const CheckoutModal = ({
   const [loadError, setLoadError] = useState<string>();
   const [method, setMethod] = useState<Method>('cash');
   const [cashResult, setCashResult] = useState<PayCashResponse>();
-  const [itemsBusy, setItemsBusy] = useState(false);
-  const [removingId, setRemovingId] = useState<string>();
-  const [itemsError, setItemsError] = useState<string>();
   const abortRef = useRef<AbortController | null>(null);
 
   const orderId = order?._id;
@@ -110,7 +105,6 @@ const CheckoutModal = ({
     if (!open) return;
     setMethod('cash');
     setCashResult(undefined);
-    setItemsError(undefined);
     void load();
     return () => abortRef.current?.abort();
   }, [open, load]);
@@ -131,46 +125,6 @@ const CheckoutModal = ({
     onChanged?.();
   };
 
-  const changeItems = async (
-    payload: Parameters<typeof InvoiceService.updateItems>[1],
-    removing?: string
-  ): Promise<boolean> => {
-    if (!invoice) return false;
-    setItemsBusy(true);
-    setRemovingId(removing);
-    setItemsError(undefined);
-    try {
-      setInvoice((await InvoiceService.updateItems(invoice._id, payload)).data);
-      onChanged?.();
-      return true;
-    } catch (err) {
-      const { message, status } = readInvoiceError(
-        err,
-        'Không cập nhật được hóa đơn'
-      );
-      setItemsError(message);
-      if (status === 409) void reloadInvoice();
-      return false;
-    } finally {
-      setItemsBusy(false);
-      setRemovingId(undefined);
-    }
-  };
-
-  // The same product at the same price goes onto its existing line
-  const addProduct = async (product: Product, quantity: number) => {
-    if (!invoice) return;
-    const patch = buildAddToBillPatch(invoice.items, product, quantity);
-    const saved = await changeItems(patch.payload);
-    if (saved && patch.overLimit)
-      toast.info(
-        `${product.name}: một dòng tối đa ${RETAIL_QUANTITY_MAX}, phần thêm được ghi thành dòng riêng.`
-      );
-  };
-
-  const removeLine = (item: InvoiceItem) =>
-    changeItems({ removeItemIds: [item._id] }, item._id);
-
   const handleCashPaid = (result: PayCashResponse) => {
     setCashResult(result);
     setInvoice(result.data);
@@ -188,7 +142,7 @@ const CheckoutModal = ({
     [onChanged]
   );
 
-  const editable = canPay && isInvoiceUnpaid(invoice);
+  const canCollect = canPay && isInvoiceUnpaid(invoice);
 
   const renderInvoice = (bill: Invoice) => (
     <Space direction="vertical" size={16} style={{ width: '100%' }}>
@@ -206,8 +160,6 @@ const CheckoutModal = ({
       )}
       <InvoiceDetailView
         invoice={bill}
-        onRemoveLine={editable ? removeLine : undefined}
-        removingId={removingId}
         actions={
           <>
             {bill.paymentStatus === 'Paid' && (
@@ -217,35 +169,7 @@ const CheckoutModal = ({
           </>
         }
       />
-      {editable && (
-        <div>
-          <Text strong>Thêm sản phẩm bán tại quầy</Text>
-          <div style={{ marginTop: 8 }}>
-            <ProductPicker
-              onAdd={addProduct}
-              loading={itemsBusy && !removingId}
-              disabled={itemsBusy}
-            />
-          </div>
-          <Text
-            type="secondary"
-            style={{ display: 'block', marginTop: 4, fontSize: 12 }}
-          >
-            Chỉ bỏ được dòng thuốc và sản phẩm. Muốn đổi số lượng thuốc kê đơn
-            thì bỏ dòng đó rồi thêm lại với số lượng mới. Đổi hàng sau khi đã
-            tạo mã QR thì phải tạo mã mới.
-          </Text>
-          {itemsError && (
-            <Alert
-              type="error"
-              showIcon
-              message={itemsError}
-              style={{ marginTop: 8 }}
-            />
-          )}
-        </div>
-      )}
-      {editable && (
+      {canCollect && (
         <>
           <Divider style={{ margin: '4px 0' }} />
           <Title level={5} style={{ margin: 0 }}>
@@ -326,7 +250,11 @@ const CheckoutModal = ({
         <Empty description="Lịch hẹn này chưa có hóa đơn." />
       )}
       {phase === 'create' && orderId && (
-        <CreateInvoicePanel orderId={orderId} onCreated={handleCreated} />
+        <CreateInvoicePanel
+          orderId={orderId}
+          order={order}
+          onCreated={handleCreated}
+        />
       )}
       {phase === 'invoice' && invoice && renderInvoice(invoice)}
     </Modal>

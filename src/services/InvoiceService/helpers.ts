@@ -406,6 +406,13 @@ const cleanLines = (
   return merged;
 };
 
+export interface PrescriptionNote {
+  /** Dose, frequency and days of one prescription row */
+  usage: string;
+  /** The vet's optional "Hướng dẫn" text of that row */
+  note?: string;
+}
+
 export interface PrescribedProduct {
   productId: string;
   name: string;
@@ -415,6 +422,41 @@ export interface PrescribedProduct {
   directions: string[];
 }
 
+/** One prescription row of a medical record, as the BE sends it */
+interface PrescriptionLike {
+  productId: string | { _id: string };
+  productNameSnapshot?: string;
+  unitSnapshot?: string;
+  dosage?: string;
+  frequency?: string;
+  durationDays?: number;
+  instructions?: string;
+}
+
+const NO_DIRECTIONS = 'Chưa có hướng dẫn sử dụng trong đơn thuốc.';
+
+const prescriptionProductId = (rx: PrescriptionLike) =>
+  typeof rx.productId === 'string' ? rx.productId : rx.productId?._id;
+
+/** Dose, frequency and days of one row; the vet's free note is not part of it */
+const prescriptionUsageParts = (rx: PrescriptionLike): string[] =>
+  [
+    rx.dosage?.trim() && `Liều dùng: ${rx.dosage.trim()}`,
+    rx.frequency?.trim() && `Tần suất: ${rx.frequency.trim()}`,
+    typeof rx.durationDays === 'number' &&
+      Number.isFinite(rx.durationDays) &&
+      rx.durationDays > 0 &&
+      `Thời gian: ${rx.durationDays} ngày`,
+  ].filter((part): part is string => Boolean(part));
+
+const toPrescriptionNote = (rx: PrescriptionLike): PrescriptionNote => {
+  const note = rx.instructions?.trim();
+  return {
+    usage: prescriptionUsageParts(rx).join(' · ') || NO_DIRECTIONS,
+    ...(note ? { note } : {}),
+  };
+};
+
 /**
  * The medicines of an order's medical records, one entry per product. The BE
  * writes one bill line per prescription row and gives every row of a product
@@ -422,35 +464,18 @@ export interface PrescribedProduct {
  */
 export const collectPrescribedProducts = (
   records: readonly {
-    prescriptions?: readonly {
-      productId: string | { _id: string };
-      productNameSnapshot?: string;
-      unitSnapshot?: string;
-      dosage?: string;
-      frequency?: string;
-      durationDays?: number;
-      instructions?: string;
-    }[];
+    prescriptions?: readonly PrescriptionLike[];
   }[]
 ): PrescribedProduct[] => {
   const byId = new Map<string, PrescribedProduct>();
   for (const record of records) {
     for (const rx of record.prescriptions || []) {
-      const id =
-        typeof rx.productId === 'string' ? rx.productId : rx.productId?._id;
+      const id = prescriptionProductId(rx);
       if (!id) continue;
+      const note = rx.instructions?.trim();
       const directions =
-        [
-          rx.dosage?.trim() && `Liều dùng: ${rx.dosage.trim()}`,
-          rx.frequency?.trim() && `Tần suất: ${rx.frequency.trim()}`,
-          typeof rx.durationDays === 'number' &&
-            Number.isFinite(rx.durationDays) &&
-            rx.durationDays > 0 &&
-            `Thời gian: ${rx.durationDays} ngày`,
-          rx.instructions?.trim(),
-        ]
-          .filter(Boolean)
-          .join(' · ') || 'Chưa có hướng dẫn sử dụng trong đơn thuốc.';
+        [...prescriptionUsageParts(rx), ...(note ? [note] : [])].join(' · ') ||
+        NO_DIRECTIONS;
       const found = byId.get(id);
       if (found) {
         found.lines += 1;
@@ -468,6 +493,52 @@ export const collectPrescribedProducts = (
   }
   return [...byId.values()];
 };
+
+/**
+ * Usage of the medicines prescribed in one order, by product id, for the bill
+ * lines (issue screen and issued bill). The bill keeps no usage, so it is read again from the
+ * pet's records: only the order's Done services, like the BE when it bills
+ * them. Oldest record first, so "đơn 1" is the first prescription.
+ */
+export const collectPrescriptionNotes = (
+  records: readonly {
+    appointmentServiceId?: unknown;
+    createdAt?: string;
+    prescriptions?: readonly PrescriptionLike[];
+  }[],
+  orderId: string | undefined
+): Record<string, PrescriptionNote[]> => {
+  const notes: Record<string, PrescriptionNote[]> = {};
+  if (!orderId) return notes;
+  const ofOrder = records.filter(record => {
+    const service = asObject<{
+      _id: string;
+      status?: string;
+      orderId?: unknown;
+    }>(record.appointmentServiceId);
+    const order = service?.orderId;
+    const id = typeof order === 'string' ? order : asObject(order)?._id;
+    return service?.status === 'Done' && id === orderId;
+  });
+  ofOrder.sort((a, b) =>
+    String(a.createdAt || '').localeCompare(String(b.createdAt || ''))
+  );
+  for (const record of ofOrder) {
+    for (const rx of record.prescriptions || []) {
+      const id = prescriptionProductId(rx);
+      if (!id) continue;
+      (notes[id] ||= []).push(toPrescriptionNote(rx));
+    }
+  }
+  return notes;
+};
+
+/** The order of a bill: stored on the bill, or on its inpatient stay */
+export const getInvoiceRecordOrderId = (invoice: Invoice) =>
+  getInvoiceOrderId(invoice) ||
+  asObject<{ _id: string; orderId?: string | null }>(invoice.inpatientRecordId)
+    ?.orderId ||
+  undefined;
 
 export interface BillableSubtask {
   /** Sub-task id */
@@ -518,6 +589,112 @@ export const collectBillableSubtasks = (
     });
   }
   return lines;
+};
+
+export interface DraftInvoiceLine {
+  key: string;
+  type: 'Service' | 'Product';
+  name: string;
+  /** Unit price; left out when this screen does not know it */
+  unitPrice?: number;
+  /** Shown instead of a missing price */
+  priceLabel?: string;
+  quantity: number;
+  /** The BE writes one bill line per prescription row of a product */
+  rows: number;
+  /** null when it cannot be counted here (no price) */
+  subtotal: number | null;
+  /** Where it comes from; the receptionist sets the quantity of prescription and retail lines */
+  source: 'service' | 'prescription' | 'subtask' | 'retail';
+  productId?: string;
+}
+
+/**
+ * 21/12: the issue screen shows the bill-to-be like the issued bill: the lines
+ * in the BE's order (services, medicines, sub-tasks, retail) with unit price,
+ * quantity, subtotal and a running total. An Inpatient service is billed by
+ * the days of the stay instead, so it is left out of the total.
+ */
+export const buildInvoiceDraft = (input: {
+  services: readonly {
+    id: string;
+    name: string;
+    price?: number;
+    category?: string;
+  }[];
+  prescribed: readonly PrescribedProduct[];
+  prescriptionQuantities: Readonly<Record<string, number>>;
+  prescriptionPrices: Readonly<Record<string, number>>;
+  subtasks: readonly BillableSubtask[];
+  retail: readonly {
+    productId: string;
+    quantity: number;
+    name: string;
+    unitPrice?: number;
+  }[];
+}): { lines: DraftInvoiceLine[]; total: number } => {
+  const priced = (unitPrice: number | undefined, quantity: number, rows = 1) =>
+    typeof unitPrice === 'number' && Number.isFinite(unitPrice)
+      ? unitPrice * quantity * rows
+      : null;
+  const lines: DraftInvoiceLine[] = [
+    ...input.services.map(service => {
+      const byStay = service.category === 'Inpatient';
+      const unitPrice = byStay ? undefined : service.price;
+      return {
+        key: `service-${service.id}`,
+        type: 'Service' as const,
+        name: service.name,
+        unitPrice,
+        priceLabel: byStay ? 'Tính theo ngày nội trú' : 'Theo danh mục',
+        quantity: 1,
+        rows: 1,
+        subtotal: priced(unitPrice, 1),
+        source: 'service' as const,
+      };
+    }),
+    ...input.prescribed.map(product => {
+      const quantity = input.prescriptionQuantities[product.productId] ?? 0;
+      const unitPrice = input.prescriptionPrices[product.productId];
+      return {
+        key: `rx-${product.productId}`,
+        type: 'Product' as const,
+        name: product.name,
+        unitPrice,
+        priceLabel: 'Theo danh mục',
+        quantity,
+        rows: product.lines,
+        subtotal: priced(unitPrice, quantity, product.lines),
+        source: 'prescription' as const,
+        productId: product.productId,
+      };
+    }),
+    ...input.subtasks.map(subtask => ({
+      key: `subtask-${subtask.id}`,
+      type: 'Service' as const,
+      name: subtask.name,
+      unitPrice: subtask.price,
+      priceLabel: 'Theo danh mục',
+      quantity: 1,
+      rows: 1,
+      subtotal: priced(subtask.price, 1),
+      source: 'subtask' as const,
+    })),
+    ...input.retail.map(line => ({
+      key: `retail-${line.productId}`,
+      type: 'Product' as const,
+      name: line.name,
+      unitPrice: line.unitPrice,
+      priceLabel: 'Theo danh mục',
+      quantity: line.quantity,
+      rows: 1,
+      subtotal: priced(line.unitPrice, line.quantity),
+      source: 'retail' as const,
+      productId: line.productId,
+    })),
+  ];
+  const total = lines.reduce((sum, line) => sum + (line.subtotal ?? 0), 0);
+  return { lines, total };
 };
 
 /** Body of POST /api/invoices: merged lines, BE limits, no empty arrays */

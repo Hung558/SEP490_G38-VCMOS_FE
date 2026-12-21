@@ -213,6 +213,31 @@ export const buildCompleteMedicalRecordPayload = (
   values: MedicalRecordFormValues
 ): CompleteMedicalRecordPayload => buildMedicalRecordPayload(values);
 
+/**
+ * Dòng thuốc phía trên đã kê cùng thuốc với dòng `index`; -1 khi không trùng.
+ * Chỉ dòng sau bị báo, để dòng kê trước vẫn hợp lệ. BE nhận cả 2 dòng trùng,
+ * nên FE chặn trước khi lưu.
+ */
+export const findDuplicatePrescriptionIndex = (
+  rows: (PrescriptionRow | null | undefined)[] | undefined,
+  index: number
+): number => {
+  const productId = trimmed(rows?.[index]?.productId);
+  if (!productId || !rows) return -1;
+  for (let i = 0; i < index; i++) {
+    if (trimmed(rows[i]?.productId) === productId) return i;
+  }
+  return -1;
+};
+
+export const getDuplicatePrescriptionMessage = (firstIndex: number): string =>
+  `Thuốc này đã kê ở Thuốc ${firstIndex + 1}. Hãy sửa liều ở dòng đó hoặc chọn thuốc khác.`;
+
+/** Chuỗi thuốc đã chọn theo thứ tự dòng, để biết khi nào cần kiểm trùng lại */
+export const getPrescriptionProductKey = (
+  rows: (PrescriptionRow | null | undefined)[] | undefined
+): string => (rows || []).map(row => trimmed(row?.productId)).join('|');
+
 /** Các phần SOAP bác sĩ còn để trống (BR-13); chữ S do hệ thống điền nên không tính */
 export const findMissingSoapFields = (
   values: MedicalRecordFormValues

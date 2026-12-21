@@ -19,8 +19,11 @@ const listProducts = (
 ): Promise<{ success: boolean; data: ProductListResponse }> =>
   api.get(apiProducts, { params: buildProductQuery(filters) });
 
-const getProduct = (id: string): Promise<{ success: boolean; data: Product }> =>
-  api.get(apiProductDetail(id));
+const getProduct = (
+  id: string,
+  options?: { signal?: AbortSignal }
+): Promise<{ success: boolean; data: Product }> =>
+  api.get(apiProductDetail(id), { signal: options?.signal });
 
 const createProduct = (
   data: ProductCreatePayload
