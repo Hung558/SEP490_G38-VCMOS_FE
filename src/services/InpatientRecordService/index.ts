@@ -1,4 +1,8 @@
 import { collectInpatientPages } from './dischargeFilters';
+import {
+  INPATIENT_LOG_UPLOAD_TIMEOUT_MS,
+  buildInpatientLogRequest,
+} from './logImages';
 import api from '../01_axios';
 import type {
   AdmitInpatientPayload,
@@ -38,10 +42,24 @@ export const listInpatientLogs = (
 ): Promise<{ items: InpatientLog[]; total: number }> =>
   api.get(`${detail(id)}/daily-logs`, { signal });
 
+/**
+ * Ghi nhật ký nội trú. Ảnh chọn kèm (tối đa 10) đi multipart trường `images`
+ * (BE 8ed5bba); không có ảnh thì gửi JSON như trước
+ */
 export const addInpatientLog = (
   id: string,
-  payload: InpatientLogPayload
-): Promise<InpatientLog> => api.post(`${detail(id)}/daily-logs`, payload);
+  payload: InpatientLogPayload,
+  images: readonly File[] = []
+): Promise<InpatientLog> => {
+  const body = buildInpatientLogRequest(payload, images);
+  return api.post(
+    `${detail(id)}/daily-logs`,
+    body,
+    body instanceof FormData
+      ? { timeout: INPATIENT_LOG_UPLOAD_TIMEOUT_MS }
+      : undefined
+  );
+};
 
 export const listMyPetDailyLogs = (
   petId: string,

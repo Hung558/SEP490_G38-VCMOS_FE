@@ -10,7 +10,9 @@ import {
   Typography,
 } from 'antd';
 import { ReadOutlined } from '@ant-design/icons';
+import { MedicalRecordImages } from '@/components/medical/MedicalRecordView';
 import { formatInpatientLogTime } from '@/services/InpatientRecordService/helpers';
+import { getInpatientLogImageUrls } from '@/services/InpatientRecordService/logImages';
 import {
   listMyPetDailyLogs,
   type OwnerInpatientLog,
@@ -37,6 +39,7 @@ const InpatientLogEntry = ({ log }: { log: OwnerInpatientLog }) => {
       : undefined;
   const observations = log.observations?.trim();
   const notes = log.notes?.trim();
+  const images = getInpatientLogImageUrls(log);
 
   return (
     <div className="inpatient-log-entry">
@@ -61,7 +64,8 @@ const InpatientLogEntry = ({ log }: { log: OwnerInpatientLog }) => {
           {notes}
         </div>
       )}
-      {!observations && !notes && (
+      <MedicalRecordImages urls={images} altLabel="Ảnh nhật ký nội trú" />
+      {!observations && !notes && images.length === 0 && (
         <Text type="secondary">Không có nội dung bổ sung.</Text>
       )}
     </div>

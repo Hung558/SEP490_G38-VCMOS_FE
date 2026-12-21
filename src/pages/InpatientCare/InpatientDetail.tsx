@@ -15,6 +15,8 @@ import {
   Typography,
 } from 'antd';
 import { toast } from 'sonner';
+import ImagePicker from '@/components/common/ImagePicker';
+import { MedicalRecordImages } from '@/components/medical/MedicalRecordView';
 import { extractApiError } from '@/services/AppointmentServiceService';
 import {
   addInpatientLog,
@@ -30,9 +32,17 @@ import {
   formatClinicTime,
   formatInpatientLogTime,
 } from '@/services/InpatientRecordService/helpers';
+import {
+  INPATIENT_LOG_IMAGE_MAX_COUNT,
+  INPATIENT_LOG_IMAGE_MIME_TYPES,
+  getInpatientLogImageUrls,
+  validateInpatientLogImage,
+} from '@/services/InpatientRecordService/logImages';
 
 const { Paragraph, Text, Title } = Typography;
 const MAX_LOG_LENGTH = 2000;
+/** BE 8ed5bba: a log needs a text or at least one photo */
+const MSG_LOG_EMPTY = 'Nhập tình trạng, ghi chú hoặc thêm ảnh';
 const multiline = { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' } as const;
 
 const label = <T extends object>(ref: T | string | null, key: keyof T) =>
@@ -58,6 +68,8 @@ const InpatientDetail = ({ recordId, onClose, onChanged }: Props) => {
   const [version, setVersion] = useState(0);
   const reload = () => setVersion(value => value + 1);
   const [form] = Form.useForm<InpatientLogPayload>();
+  // Photos chosen for the log being written, uploaded with it on save
+  const [logImages, setLogImages] = useState<File[]>([]);
 
   useEffect(() => {
     const abort = new AbortController();
@@ -95,6 +107,11 @@ const InpatientDetail = ({ recordId, onClose, onChanged }: Props) => {
   }, [recordId, version]);
 
   const canEdit = record?.status === 'Admitted' && !loading && !recordError;
+  // Same condition as the form below, so the error shows in exactly one place
+  const formOpen = !recordError && edit && record?.status === 'Admitted';
+  const errorAlert = actionError ? (
+    <Alert type="error" showIcon message={actionError} />
+  ) : null;
   const today = clinicDate();
   const admittedDate = record ? clinicDate(record.admittedAt) : undefined;
 
@@ -113,7 +130,9 @@ const InpatientDetail = ({ recordId, onClose, onChanged }: Props) => {
         error,
         'Không thể lưu thay đổi. Vui lòng thử lại.'
       );
-      setActionError(result.message);
+      // A refused photo comes as a validation list under "Dữ liệu không hợp lệ"
+      // (BE 8ed5bba): show its reason
+      setActionError(result.fieldErrors?.general || result.message);
       if ([400, 404, 409].includes(result.statusCode || 0)) {
         reload();
         onChanged();
@@ -130,10 +149,8 @@ const InpatientDetail = ({ recordId, onClose, onChanged }: Props) => {
       observations: observations?.trim() || undefined,
       notes: notes?.trim() || undefined,
     };
-    if (!payload.observations && !payload.notes) {
-      form.setFields([
-        { name: 'observations', errors: ['Nhập tình trạng hoặc ghi chú'] },
-      ]);
+    if (!payload.observations && !payload.notes && logImages.length === 0) {
+      form.setFields([{ name: 'observations', errors: [MSG_LOG_EMPTY] }]);
       return;
     }
     if (
@@ -149,8 +166,9 @@ const InpatientDetail = ({ recordId, onClose, onChanged }: Props) => {
       return;
     }
     return runAction('log', async () => {
-      await addInpatientLog(recordId, payload);
+      await addInpatientLog(recordId, payload, logImages);
       form.resetFields();
+      setLogImages([]);
       setEdit(false);
       toast.success('Đã ghi nhật ký nội trú');
       reload();
@@ -168,7 +186,19 @@ const InpatientDetail = ({ recordId, onClose, onChanged }: Props) => {
   const newLog = () => {
     setActionError(undefined);
     form.setFieldsValue({ date: clinicDate() });
+    setLogImages([]);
     setEdit(true);
+  };
+
+  const changeLogImages = (files: File[]) => {
+    setLogImages(files);
+    // A chosen photo answers "text or photo"; other errors stay. Guarded: see
+    // the antd note on clearing a field that has no error
+    if (
+      files.length > 0 &&
+      form.getFieldError('observations').includes(MSG_LOG_EMPTY)
+    )
+      form.setFields([{ name: 'observations', errors: [] }]);
   };
 
   return (
@@ -186,7 +216,7 @@ const InpatientDetail = ({ recordId, onClose, onChanged }: Props) => {
       keyboard={!saving}
     >
       <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-        {actionError && <Alert type="error" showIcon message={actionError} />}
+        {!formOpen && errorAlert}
         {recordError ? (
           <Alert
             type="error"
@@ -302,6 +332,24 @@ const InpatientDetail = ({ recordId, onClose, onChanged }: Props) => {
                     showCount
                   />
                 </Form.Item>
+                {/* Form items have no bottom margin app-wide; the gap also clears the character count above */}
+                <div style={{ margin: '28px 0 16px' }}>
+                  <ImagePicker
+                    label="Ảnh nhật ký"
+                    files={logImages}
+                    onChange={changeLogImages}
+                    accept={INPATIENT_LOG_IMAGE_MIME_TYPES.join(',')}
+                    hint={`Không bắt buộc. JPG, PNG hoặc WebP, dưới 5 MB mỗi ảnh, tối đa ${INPATIENT_LOG_IMAGE_MAX_COUNT} ảnh mỗi lần ghi. Ảnh được tải lên khi bạn lưu nhật ký.`}
+                    validateFile={validateInpatientLogImage}
+                    maxFiles={INPATIENT_LOG_IMAGE_MAX_COUNT}
+                    disabled={Boolean(saving)}
+                    removeLabel="Bỏ ảnh"
+                  />
+                </div>
+                {/* A refused photo or an upload error shows by the buttons: the drawer is scrolled down here */}
+                {errorAlert && (
+                  <div style={{ marginBottom: 12 }}>{errorAlert}</div>
+                )}
                 <Space>
                   <Button
                     type="primary"
@@ -314,6 +362,7 @@ const InpatientDetail = ({ recordId, onClose, onChanged }: Props) => {
                   <Button
                     onClick={() => {
                       form.resetFields();
+                      setLogImages([]);
                       setEdit(false);
                       setActionError(undefined);
                     }}
@@ -379,6 +428,10 @@ const InpatientDetail = ({ recordId, onClose, onChanged }: Props) => {
                               {log.notes}
                             </Paragraph>
                           )}
+                          <MedicalRecordImages
+                            urls={getInpatientLogImageUrls(log)}
+                            altLabel="Ảnh nhật ký nội trú"
+                          />
                         </>
                       }
                     />

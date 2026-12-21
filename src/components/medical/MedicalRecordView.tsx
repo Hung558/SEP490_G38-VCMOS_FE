@@ -28,8 +28,17 @@ const ImageStrip = styled.div`
   }
 `;
 
-/** Ảnh khám lâm sàng đã lưu: ảnh nhỏ, bấm để phóng to và lướt qua cả bộ */
-export const MedicalRecordImages = ({ urls }: { urls: readonly string[] }) =>
+/**
+ * Ảnh đã lưu (ảnh khám lâm sàng, ảnh nhật ký nội trú): ảnh nhỏ, bấm để phóng to
+ * và lướt qua cả bộ
+ */
+export const MedicalRecordImages = ({
+  urls,
+  altLabel = 'Ảnh khám lâm sàng',
+}: {
+  urls: readonly string[];
+  altLabel?: string;
+}) =>
   urls.length > 0 ? (
     <Image.PreviewGroup>
       <ImageStrip>
@@ -39,7 +48,7 @@ export const MedicalRecordImages = ({ urls }: { urls: readonly string[] }) =>
             src={url}
             width={96}
             height={72}
-            alt={`Ảnh khám lâm sàng ${index + 1}`}
+            alt={`${altLabel} ${index + 1}`}
           />
         ))}
       </ImageStrip>

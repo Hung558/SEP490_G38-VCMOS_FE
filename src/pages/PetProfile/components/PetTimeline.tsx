@@ -58,6 +58,7 @@ import MedicalRecordPdfButton from '@/components/medical/MedicalRecordPdfButton'
 import InvoicePdfButton from '@/components/invoice/InvoicePdfButton';
 import { INVOICE_METHOD_LABELS } from '@/services/InvoiceService';
 import { formatInpatientLogTime } from '@/services/InpatientRecordService/helpers';
+import { getInpatientLogImageUrls } from '@/services/InpatientRecordService/logImages';
 import TimelineStats from './TimelineStats';
 import PetAiAssessments from './PetAiAssessments';
 
@@ -484,6 +485,10 @@ const InpatientLogs = ({ logs }: { logs: PetTimelineInpatientLog[] }) => (
             {log.notes}
           </Paragraph>
         )}
+        <MedicalRecordImages
+          urls={getInpatientLogImageUrls(log)}
+          altLabel="Ảnh nhật ký nội trú"
+        />
       </div>
     ))}
   </>
