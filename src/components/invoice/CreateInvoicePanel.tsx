@@ -14,6 +14,7 @@ import dayjs from 'dayjs';
 import type { ColumnsType } from 'antd/es/table';
 import { DeleteOutlined, FileDoneOutlined } from '@ant-design/icons';
 import axios from 'axios';
+import { toast } from 'sonner';
 import type {
   Invoice,
   InvoiceProductLine,
@@ -35,6 +36,7 @@ import MedicalRecordService, {
 } from '@/services/MedicalRecordService';
 import InvoiceService, {
   addProductLine,
+  addToPrescribedQuantity,
   buildCreateInvoicePayload,
   buildInvoiceDraft,
   collectBillableSubtasks,
@@ -277,6 +279,27 @@ const CreateInvoicePanel = ({
   }, [orderId]);
 
   const addRetail = (product: Product, quantity: number) => {
+    // 22/12: a medicine the vet prescribed in this visit is added to its
+    // prescription line, so the bill never lists the same medicine twice
+    const merged = addToPrescribedQuantity(
+      rxQuantities,
+      prescribed,
+      product._id,
+      quantity
+    );
+    if (merged) {
+      setRxQuantities(merged.quantities);
+      const name = `${product.name} (${product.unit})`;
+      if (merged.capped)
+        toast.warning(
+          `${name} là thuốc bác sĩ đã kê: đã cộng vào dòng kê đơn, số lượng tối đa ${PRESCRIPTION_QUANTITY_MAX}.`
+        );
+      else
+        toast.success(
+          `${name} là thuốc bác sĩ đã kê: đã cộng thêm ${Math.trunc(quantity)} vào dòng kê đơn, số lượng nay là ${merged.quantity}.`
+        );
+      return;
+    }
     setRetailProducts(current => ({ ...current, [product._id]: product }));
     setRetail(current => addProductLine(current, product._id, quantity));
   };
@@ -497,9 +520,10 @@ const CreateInvoicePanel = ({
           style={{ display: 'block', marginTop: 6, fontSize: 12 }}
         >
           Giá chốt theo danh mục lúc lập hóa đơn. Thuốc để số lượng 0 thì không
-          tính. Nếu bé có đợt nội trú đã xuất viện, hệ thống tự tính thêm tiền
-          nội trú theo ngày. Lập xong, hóa đơn không sửa được nữa: kiểm tra kỹ
-          số lượng trước khi lập.
+          tính. Thêm thuốc bác sĩ đã kê thì số lượng được cộng vào dòng kê đơn,
+          không thêm dòng mới. Nếu bé có đợt nội trú đã xuất viện, hệ thống tự
+          tính thêm tiền nội trú theo ngày. Lập xong, hóa đơn không sửa được
+          nữa: kiểm tra kỹ số lượng trước khi lập.
         </Text>
       </div>
 
