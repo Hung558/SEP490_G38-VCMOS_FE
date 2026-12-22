@@ -13,6 +13,7 @@ import ServiceService, {
   formatServicePrice,
 } from '@/services/ServiceService';
 import { filterActiveServices } from '@/services/AppointmentServiceService';
+import { isDirectlyBookableCategory } from '@/components/booking/serviceGroups';
 import styled from 'styled-components';
 import { Button, Input, Pagination, Spin } from 'antd';
 import {
@@ -449,13 +450,16 @@ const ServicesSection: React.FC<ServicesSectionProps> = ({
             <span className="label">Biểu phí niêm yết</span>
             <span className="price">{formatServicePrice(item.basePrice)}</span>
           </div>
-          <button
-            type="button"
-            className="btn-select"
-            onClick={() => handleSelectService(item._id)}
-          >
-            Đặt dịch vụ này <ArrowRightOutlined style={{ fontSize: 11 }} />
-          </button>
+          {/* Inpatient stays are prescribed by the vet after an exam */}
+          {isDirectlyBookableCategory(item.category) && (
+            <button
+              type="button"
+              className="btn-select"
+              onClick={() => handleSelectService(item._id)}
+            >
+              Đặt dịch vụ này <ArrowRightOutlined style={{ fontSize: 11 }} />
+            </button>
+          )}
         </div>
       </ServiceCard>
     ));

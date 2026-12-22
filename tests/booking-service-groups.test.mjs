@@ -7,6 +7,8 @@ import {
   BOOKING_SERVICE_GROUP_OPTIONS,
   filterBookingServices,
   getBookingServiceGroup,
+  isBookableService,
+  isDirectlyBookableCategory,
   updateBookingServiceSelection,
 } from '../src/components/booking/serviceGroups.ts';
 import { SERVICE_CATEGORIES } from '../src/services/ServiceService/helpers.ts';
@@ -125,12 +127,12 @@ test('unknown/missing categories fail closed, including object prototype keys', 
   }
 });
 
-test('medical contains exam, vaccination, diagnostics and inpatient; other contains only grooming', () => {
+test('medical contains exam, vaccination and diagnostics; other contains only grooming', () => {
+  // BE 22/12: Inpatient is prescribed by the vet, never booked directly
   assert.deepEqual(ids(filterBookingServices(catalog, 'medical')), [
     'exam',
     'vaccine',
     'lab',
-    'ward',
   ]);
   assert.deepEqual(ids(filterBookingServices(catalog, 'other')), ['spa']);
   // Filtering neither mutates nor reorders catalog objects.
@@ -269,6 +271,36 @@ test('selection changes reject inactive, removed or injected service IDs against
       { serviceId: 'spa', isEmergency: false, sequenceNo: 1 },
       { serviceId: 'exam', isEmergency: false, sequenceNo: 2 },
     ]
+  );
+});
+
+test('inpatient services are never bookable: hidden from options and dropped from selections', () => {
+  assert.equal(isBookableService(service('ward', 'Inpatient')), false);
+  assert.equal(isBookableService(service('exam', 'Examination')), true);
+  assert.equal(
+    isBookableService(service('x', 'Examination', 'Inactive')),
+    false
+  );
+  assert.equal(isDirectlyBookableCategory('Inpatient'), false);
+  for (const category of [
+    'Examination',
+    'Vaccination',
+    'Grooming',
+    'Paraclinical',
+    null,
+    undefined,
+  ]) {
+    assert.equal(isDirectlyBookableCategory(category), true);
+  }
+  for (const group of ['medical', 'other']) {
+    assert.equal(
+      ids(filterBookingServices(catalog, group)).includes('ward'),
+      false
+    );
+  }
+  assert.deepEqual(
+    updateBookingServiceSelection([], ['ward', 'exam'], catalog),
+    [{ serviceId: 'exam', isEmergency: false, sequenceNo: 1 }]
   );
 });
 
