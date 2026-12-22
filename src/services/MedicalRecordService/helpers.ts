@@ -399,24 +399,26 @@ export const canDownloadMedicalRecordPdf = (role?: string | null): boolean =>
   Boolean(role) && MEDICAL_RECORD_PDF_ROLES.includes(role as string);
 
 export const MEDICAL_RECORD_PDF_LABEL = 'Tải phiếu khám PDF';
+/** 22/12: opens the same PDF in a new tab to read and print, like "In biên lai" */
+export const MEDICAL_RECORD_PRINT_LABEL = 'In phiếu khám';
 
-/** With several exams in one place, the service name tells their PDFs apart */
-export const getMedicalRecordPdfLabel = (serviceName?: string): string =>
-  serviceName
-    ? `${MEDICAL_RECORD_PDF_LABEL} · ${serviceName}`
-    : MEDICAL_RECORD_PDF_LABEL;
+/** The code (or id) the BE puts in the file name, odd characters dropped */
+const pdfNameSuffix = (code?: string | null, id?: string | null) =>
+  String(code || id || '').replace(/[^A-Za-z0-9_-]/g, '');
 
 /** The name the BE gives it: phieu-kham-<order code>.pdf, odd characters dropped */
 export const getMedicalRecordPdfName = (
   orderCode?: string | null,
   appointmentServiceId?: string | null
-): string => {
-  const suffix = String(orderCode || appointmentServiceId || '').replace(
-    /[^A-Za-z0-9_-]/g,
-    ''
-  );
-  return `phieu-kham-${suffix || 'medical-record'}.pdf`;
-};
+): string =>
+  `phieu-kham-${pdfNameSuffix(orderCode, appointmentServiceId) || 'medical-record'}.pdf`;
+
+/** The whole booking's visit PDF (22/12, BE PR #98): phieu-kham-tong-<order code>.pdf */
+export const getOrderVisitPdfName = (
+  orderCode?: string | null,
+  orderId?: string | null
+): string =>
+  `phieu-kham-tong-${pdfNameSuffix(orderCode, orderId) || 'appointment-order'}.pdf`;
 
 /** Exam page states that show the record as saved, with no exam running */
 const EXAM_PDF_STATUSES: readonly string[] = ['Done', 'Cancelled', 'Overdue'];

@@ -4,6 +4,7 @@ import { readBlobError } from '../01_axios/readBlobError';
 import {
   apiCompleteConsultation,
   apiMedicalRecordByService,
+  apiMedicalRecordOrderPdf,
   apiMedicalRecordPdf,
   apiPetMedicalHistory,
   apiStartConsultation,
@@ -103,6 +104,23 @@ const getPdf = async (appointmentServiceId: string): Promise<Blob> => {
   }
 };
 
+/**
+ * Phiếu khám chung của cả lịch hẹn (22/12, BE PR #98): mọi dịch vụ (khám, cận
+ * lâm sàng, spa), nội trú, lưu chuồng; xuất được cả đơn không có bệnh án. Cùng
+ * quyền với phiếu theo ca; 404 khi không có lịch hẹn. Tải dạng blob như trên
+ * GET /api/medical-records/order/:orderId/pdf
+ */
+const getOrderPdf = async (orderId: string): Promise<Blob> => {
+  try {
+    const response = (await api.get(apiMedicalRecordOrderPdf(orderId), {
+      responseType: 'blob',
+    })) as unknown as AxiosResponse<Blob>;
+    return response.data;
+  } catch (error) {
+    throw await readBlobError(error);
+  }
+};
+
 const MedicalRecordService = {
   startConsultation,
   getByService,
@@ -110,6 +128,7 @@ const MedicalRecordService = {
   completeConsultation,
   getPetHistory,
   getPdf,
+  getOrderPdf,
 };
 
 export * from './urls';

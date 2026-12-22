@@ -7,11 +7,11 @@ import {
   getInvoiceOrderCode,
   getInvoiceOwner,
   getInvoicePet,
+  getInvoiceRecordOrderId,
   getInvoiceStatusColor,
   getInvoiceStatusLabel,
   isInvoiceUnpaid,
 } from '@/services/InvoiceService';
-import { getMedicalRecordPdfLabel } from '@/services/MedicalRecordService';
 import { useInvoiceVisitRecords } from '@/hooks/useInvoiceVisitRecords';
 import MedicalRecordPdfButton from '@/components/medical/MedicalRecordPdfButton';
 import InvoiceLinesTable from './InvoiceLinesTable';
@@ -41,7 +41,9 @@ const InvoiceDetailView = ({
   const pet = getInvoicePet(invoice);
   const owner = getInvoiceOwner(invoice);
   const orderCode = getInvoiceOrderCode(invoice);
-  const { prescriptionNotes, visits } = useInvoiceVisitRecords(invoice);
+  // The bill's booking: its order, or the stay's order for an inpatient bill
+  const recordOrderId = getInvoiceRecordOrderId(invoice);
+  const { prescriptionNotes } = useInvoiceVisitRecords(invoice);
 
   return (
     <Space direction="vertical" size={12} style={{ width: '100%' }}>
@@ -133,19 +135,24 @@ const InvoiceDetailView = ({
         prescriptionNotes={prescriptionNotes}
       />
       {actions && <Space wrap>{actions}</Space>}
-      {/* 21/12: the visit PDF of each exam of this bill, under the receipt PDF */}
-      {visits.length > 0 && (
+      {/*
+        22/12: one visit PDF for the whole booking (exams with their
+        paraclinical results, spa, inpatient stay), under the receipt PDF.
+        The BE bills only an order or a stay (which has an order), so the
+        guard only hides it when the bill came back without either.
+        "In phiếu khám" opens the same PDF in a new tab, like "In biên lai"
+      */}
+      {recordOrderId && (
         <Space wrap>
-          {visits.map(visit => (
-            <MedicalRecordPdfButton
-              key={visit.appointmentServiceId}
-              appointmentServiceId={visit.appointmentServiceId}
-              orderCode={visit.orderCode}
-              label={getMedicalRecordPdfLabel(
-                visits.length > 1 ? visit.serviceName : undefined
-              )}
-            />
-          ))}
+          <MedicalRecordPdfButton
+            mode="print"
+            orderId={recordOrderId}
+            orderCode={orderCode}
+          />
+          <MedicalRecordPdfButton
+            orderId={recordOrderId}
+            orderCode={orderCode}
+          />
         </Space>
       )}
     </Space>
