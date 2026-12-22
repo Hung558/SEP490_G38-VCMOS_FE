@@ -28,6 +28,19 @@ export const getBookingServiceGroup = (
     ? CATEGORY_GROUP[category as ServiceCategory]
     : undefined;
 
+/** BE 22/12 (`2ac489e`): Inpatient services are prescribed by the vet after an
+ * exam (/inpatient-records). Online booking, walk-in and the reception "Thêm
+ * dịch vụ" reject them, so they are never offered for booking.
+ */
+export const isDirectlyBookableCategory = (category?: string | null): boolean =>
+  category !== 'Inpatient';
+
+/** Active and allowed in online booking / walk-in. */
+export const isBookableService = (
+  service: { category?: string | null; status?: string } | null | undefined
+): boolean =>
+  service?.status === 'Active' && isDirectlyBookableCategory(service.category);
+
 /** Filter options only. Never use this view to prune selected services/payloads.
  * Unknown categories fail closed until the mapping is explicitly extended.
  */
@@ -39,7 +52,7 @@ export const filterBookingServices = <
 ): T[] =>
   (services ?? []).filter(
     service =>
-      service?.status === 'Active' &&
+      isBookableService(service) &&
       getBookingServiceGroup(service.category) === group
   );
 
@@ -59,11 +72,9 @@ interface BookingServiceSelection {
 export const updateBookingServiceSelection = (
   selected: readonly BookingServiceSelection[],
   newIds: readonly string[],
-  services: readonly { _id: string; status?: string }[]
+  services: readonly { _id: string; status?: string; category?: string }[]
 ): BookingServiceSelection[] => {
-  const activeIds = new Set(
-    services.filter(service => service.status === 'Active').map(s => s._id)
-  );
+  const activeIds = new Set(services.filter(isBookableService).map(s => s._id));
   return newIds
     .filter(id => activeIds.has(id))
     .map((id, index) => {

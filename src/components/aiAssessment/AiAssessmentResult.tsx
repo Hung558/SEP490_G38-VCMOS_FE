@@ -20,6 +20,7 @@ import {
   type AiAssessmentView,
 } from '@/services/AiAssessmentService';
 import { formatVnd } from '@/services/InvoiceService';
+import { isDirectlyBookableCategory } from '@/components/booking/serviceGroups';
 import {
   serviceCategoryLabels,
   type ServiceCategory,
@@ -331,7 +332,11 @@ const AiAssessmentResult: React.FC<AiAssessmentResultProps> = ({
   const meta = aiUrgencyMeta(assessment.urgency);
   const context = describeClinicalContext(assessment.clinicalContextSummary);
   const photos = safeAiImageUrls(assessment.imageUrls);
-  const services = assessment.recommendedServices || [];
+  // 22/12: inpatient stays are prescribed by the vet after an exam (BE refuses
+  // to book them), so they are not listed as suggestions at all
+  const services = (assessment.recommendedServices || []).filter(service =>
+    isDirectlyBookableCategory(service.category)
+  );
   // 25/11: the owner ticks the suggested services to book; none at first
   const bookableIds = [
     ...new Set(

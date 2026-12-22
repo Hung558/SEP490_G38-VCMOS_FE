@@ -50,6 +50,7 @@ import AppointmentServiceService, {
 } from '@/services/AppointmentServiceService';
 import type { Pet, OnlineAppointment, OnlineAppointmentService } from '@/types';
 import ROUTER from '@/routerMap/ROUTER';
+import { isBookableService } from '@/components/booking/serviceGroups';
 import BookingServiceStep, {
   type SelectedBookingService,
 } from './BookingServiceStep';
@@ -607,8 +608,11 @@ const QuickBookingSection: React.FC<QuickBookingSectionProps> = ({
 
       // Only update state if this is still the newest request and not aborted
       if (reqSeq === servicesReqSeqRef.current && !abortCtrl.signal.aborted) {
-        // Double-check active filter against stale or cached data
-        const items = filterActiveServices(res?.services);
+        // Double-check active filter against stale or cached data; inpatient
+        // services are prescribed by the vet, not booked (BE rejects them)
+        const items = filterActiveServices(res?.services).filter(
+          isBookableService
+        );
         setActiveServices(items);
       }
     } catch (err: unknown) {
