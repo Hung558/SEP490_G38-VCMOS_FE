@@ -375,6 +375,36 @@ export const buildAddToBillPatch = (
   };
 };
 
+/**
+ * 22/12: a product sold at the counter that the vet already prescribed in this
+ * visit joins its prescription line (the quantity is added, capped like the BE
+ * at 999) instead of becoming a second line of the same medicine. Undefined
+ * when the product is not prescribed: it is then a counter line as before.
+ */
+export const addToPrescribedQuantity = (
+  quantities: Readonly<Record<string, number>>,
+  prescribed: readonly { productId: string }[],
+  productId: string,
+  quantity: number,
+  max = PRESCRIPTION_QUANTITY_MAX
+):
+  | { quantities: Record<string, number>; quantity: number; capped: boolean }
+  | undefined => {
+  const id = productId.trim();
+  if (!id || !prescribed.some(p => p.productId === id)) return undefined;
+  const current = quantities[id] ?? 0;
+  const add = Math.trunc(quantity);
+  if (!Number.isFinite(add) || add < 1)
+    return { quantities: { ...quantities }, quantity: current, capped: false };
+  const sum = current + add;
+  const next = Math.min(sum, max);
+  return {
+    quantities: { ...quantities, [id]: next },
+    quantity: next,
+    capped: sum > max,
+  };
+};
+
 /** Add `quantity` of a product to a list; the same product shares one line */
 export const addProductLine = (
   lines: readonly InvoiceProductLine[],
