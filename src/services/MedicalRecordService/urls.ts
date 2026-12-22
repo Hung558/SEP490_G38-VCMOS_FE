@@ -8,3 +8,5 @@ export const apiPetMedicalHistory = (petId: string) =>
   `/medical-records/pet/${petId}`;
 export const apiMedicalRecordPdf = (appointmentServiceId: string) =>
   `/medical-records/service/${appointmentServiceId}/pdf`;
+export const apiMedicalRecordOrderPdf = (orderId: string) =>
+  `/medical-records/order/${orderId}/pdf`;

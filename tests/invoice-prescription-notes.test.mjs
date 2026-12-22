@@ -143,10 +143,11 @@ test('issued bill: the detail view reads the notes and the lines table shows the
     new URL('../src/components/invoice/InvoiceLineParts.tsx', import.meta.url),
     'utf8'
   );
-  // 21/12: one read of the records gives the notes and the visit PDFs
+  // 21/12: one read of the records gives the notes (22/12: the visit PDF is
+  // one for the whole booking, so it no longer needs the records)
   assert.match(
     view,
-    /const \{ prescriptionNotes, visits \} = useInvoiceVisitRecords\(invoice\)/
+    /const \{ prescriptionNotes \} = useInvoiceVisitRecords\(invoice\)/
   );
   assert.match(view, /prescriptionNotes=\{prescriptionNotes\}/);
   assert.match(hook, /collectPrescriptionNotes\(records, orderId\)/);

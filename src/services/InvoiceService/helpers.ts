@@ -521,39 +521,6 @@ const recordsOfOrder = <
     );
 };
 
-/** An exam of a bill's order that has a medical record */
-export interface InvoiceVisit {
-  appointmentServiceId: string;
-  serviceName: string;
-  orderCode?: string;
-}
-
-/**
- * 21/12: the exams of a bill's order with a record, oldest first: the issued
- * bill gives each one a visit PDF button under the receipt PDF
- */
-export const collectInvoiceVisits = (
-  records: readonly { appointmentServiceId?: unknown; createdAt?: string }[],
-  orderId: string | undefined
-): InvoiceVisit[] =>
-  recordsOfOrder(records, orderId).flatMap(record => {
-    const service = asObject<{
-      _id: string;
-      serviceId?: unknown;
-      orderId?: unknown;
-    }>(record.appointmentServiceId);
-    if (!service?._id) return [];
-    const catalog = asObject<{ _id: string; name?: string }>(service.serviceId);
-    const order = asObject<{ _id: string; code?: string }>(service.orderId);
-    return [
-      {
-        appointmentServiceId: service._id,
-        serviceName: catalog?.name || 'Dịch vụ khám',
-        orderCode: order?.code,
-      },
-    ];
-  });
-
 /**
  * Usage of the medicines prescribed in one order, by product id, for the bill
  * lines (issue screen and issued bill). The bill keeps no usage, so it is read again from the
